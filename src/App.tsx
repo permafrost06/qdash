@@ -458,8 +458,7 @@ export default function App() {
             />
           )}
 
-          <footer className="flex items-center justify-between px-1 py-5 text-[9px] text-[#989da0]">
-            <span>Q-Dash unified data warehouse</span>
+          <footer className="flex justify-end px-1 py-5 text-[9px] text-[#989da0]">
             <span>{recentEvents.length} recent webhook events</span>
           </footer>
         </div>
