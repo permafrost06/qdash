@@ -1,10 +1,13 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useAction, useMutation, useQuery } from "convex/react";
 import { Activity, CircleStop, Play, Radio, Send, X } from "lucide-react";
+import { api } from "../../convex/_generated/api";
 import { Button } from "./ui/button";
 import { cn } from "../lib/utils";
 
 type Delivery = {
-  id: string;
+  _id?: string;
+  providerEventId: string;
   source: string;
   type: string;
   customerId: string;
@@ -19,25 +22,6 @@ type Status = {
   intervalMs: number;
   scenario: string;
   deliveries: Delivery[];
-  webhookOrigin: string | null;
-};
-
-const request = async (
-  path: string,
-  passcode: string,
-  options?: RequestInit,
-) => {
-  const response = await fetch(path, {
-    ...options,
-    headers: {
-      "content-type": "application/json",
-      "x-demo-passcode": passcode,
-      ...options?.headers,
-    },
-  });
-  const body = await response.json();
-  if (!response.ok) throw new Error(body.error ?? "Mock server request failed");
-  return body;
 };
 
 export function WebhookLab({
@@ -56,43 +40,54 @@ export function WebhookLab({
   }>;
 }) {
   const [passcode, setPasscode] = useState("");
-  const [status, setStatus] = useState<Status | null>(null);
+  const [connectedPasscode, setConnectedPasscode] = useState("");
   const [scenario, setScenario] = useState("growth");
   const [intervalMs, setIntervalMs] = useState(5000);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const status = useQuery(
+    api.mockWebhooks.status,
+    connectedPasscode ? { passcode: connectedPasscode } : "skip",
+  ) as Status | undefined;
+  const emit = useAction(api.mockWebhooks.emit);
+  const emitScenario = useAction(api.mockWebhooks.emitScenario);
+  const validatePasscode = useAction(api.mockWebhooks.validatePasscode);
+  const startStream = useMutation(api.mockWebhooks.startStream);
+  const stopStream = useMutation(api.mockWebhooks.stopStream);
 
-  const refresh = async () => {
-    if (!passcode) return;
-    try {
-      setStatus(await request("/mock-api/status", passcode));
-      setMessage("");
-    } catch (error) {
-      setMessage(
-        error instanceof Error ? error.message : "Could not reach mock server",
-      );
-    }
-  };
-  useEffect(() => {
-    if (!open || !passcode) return;
-    void refresh();
-    const timer = window.setInterval(() => void refresh(), 2000);
-    return () => window.clearInterval(timer);
-  }, [open, passcode]);
-  if (!open) return null;
-
-  const run = async (path: string, body?: unknown) => {
+  const connect = async () => {
     if (!passcode) return setMessage("Enter the control passcode.");
     setBusy(true);
     setMessage("");
     try {
-      await request(path, passcode, {
-        method: "POST",
-        body: body ? JSON.stringify(body) : undefined,
-      });
-      await refresh();
+      await validatePasscode({ passcode });
+      setConnectedPasscode(passcode);
+      setMessage("Connected to Convex actions.");
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Request failed");
+      setMessage(
+        error instanceof Error
+          ? error.message.replace(/^.*Uncaught Error: /, "")
+          : "Could not connect",
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (!open) return null;
+
+  const run = async (operation: () => Promise<unknown>) => {
+    if (!connectedPasscode)
+      return setMessage("Connect with the control passcode first.");
+    setBusy(true);
+    setMessage("");
+    try {
+      await operation();
+    } catch (error) {
+      setMessage(
+        error instanceof Error
+          ? error.message.replace(/^.*Uncaught Error: /, "")
+          : "Request failed",
+      );
     } finally {
       setBusy(false);
     }
@@ -133,8 +128,8 @@ export function WebhookLab({
                 onChange={(event) => setPasscode(event.target.value)}
                 placeholder="Enter passcode"
               />
-              <Button variant="outline" onClick={refresh}>
-                Connect
+              <Button variant="outline" disabled={busy} onClick={connect}>
+                {connectedPasscode ? "Connected" : "Connect"}
               </Button>
             </div>
             {message && (
@@ -148,7 +143,7 @@ export function WebhookLab({
               <div>
                 <h3 className="text-sm font-bold">Scheduled stream</h3>
                 <p className="text-[10px] text-[#858c91]">
-                  Runs scenarios from the separate Fastify process
+                  Runs durable scenarios with the Convex scheduler
                 </p>
               </div>
               <span
@@ -195,7 +190,13 @@ export function WebhookLab({
               <Button
                 disabled={busy}
                 onClick={() =>
-                  run("/mock-api/stream/start", { scenario, intervalMs })
+                  run(() =>
+                    startStream({
+                      passcode: connectedPasscode,
+                      scenario: scenario as "growth" | "lifecycle" | "churn-risk",
+                      intervalMs,
+                    }),
+                  )
                 }
               >
                 <Play className="size-3.5" />
@@ -204,7 +205,9 @@ export function WebhookLab({
               <Button
                 disabled={busy}
                 variant="outline"
-                onClick={() => run("/mock-api/stream/stop")}
+                onClick={() =>
+                  run(() => stopStream({ passcode: connectedPasscode }))
+                }
               >
                 <CircleStop className="size-3.5" />
                 Stop
@@ -212,7 +215,17 @@ export function WebhookLab({
               <Button
                 disabled={busy}
                 variant="outline"
-                onClick={() => run("/mock-api/scenario", { scenario })}
+                onClick={() =>
+                  run(() =>
+                    emitScenario({
+                      passcode: connectedPasscode,
+                      scenario: scenario as
+                        | "growth"
+                        | "lifecycle"
+                        | "churn-risk",
+                    }),
+                  )
+                }
               >
                 <Activity className="size-3.5" />
                 Run once
@@ -234,7 +247,20 @@ export function WebhookLab({
                   key={kind}
                   disabled={busy}
                   variant="outline"
-                  onClick={() => run("/mock-api/emit", { kind })}
+                  onClick={() =>
+                    run(() =>
+                      emit({
+                        passcode: connectedPasscode,
+                        kind: kind as
+                          | "lead"
+                          | "trial"
+                          | "activation"
+                          | "subscription"
+                          | "payment"
+                          | "cancellation",
+                      }),
+                    )
+                  }
                 >
                   <Send className="size-3" />
                   {label}
@@ -248,7 +274,7 @@ export function WebhookLab({
               <div className="space-y-2">
                 {status?.deliveries.slice(0, 8).map((item) => (
                   <div
-                    key={item.id}
+                    key={item._id ?? item.providerEventId}
                     className="flex items-center gap-2 border-b border-[#eeeeea] pb-2 text-[10px]"
                   >
                     <span

@@ -1,6 +1,7 @@
 import { v } from "convex/values"
 import { defaultAccounts, defaultDashboardData } from "../shared/dashboard"
-import { mutation, query } from "./_generated/server"
+import { internalMutation, mutation, query } from "./_generated/server"
+import { internal } from "./_generated/api"
 
 const configValidator = v.object({
   key: v.literal("primary"),
@@ -107,11 +108,23 @@ export const reset = mutation({
   handler: async (ctx, { passcode }) => {
     assertPasscode(passcode)
     await writeDashboard(ctx, defaultDashboardData)
-    for (const table of ["customers", "webhookEvents"] as const) {
-      const rows = await ctx.db.query(table).collect()
+    const stream = await ctx.db.query("mockStream").withIndex("by_key", (q) => q.eq("key", "primary")).unique()
+    if (stream) await ctx.db.patch(stream._id, { running: false, generation: Date.now() })
+    await ctx.scheduler.runAfter(0, internal.dashboard.clearDemoData, {})
+  },
+})
+
+export const clearDemoData = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    let hasMore = false
+    for (const table of ["customers", "webhookEvents", "mockDeliveries"] as const) {
+      const rows = await ctx.db.query(table).take(500)
       for (const row of rows) await ctx.db.delete(row._id)
+      if (rows.length === 500) hasMore = true
     }
-    await seedAccounts(ctx)
+    if (hasMore) await ctx.scheduler.runAfter(0, internal.dashboard.clearDemoData, {})
+    else await seedAccounts(ctx)
   },
 })
 

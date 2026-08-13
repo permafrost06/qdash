@@ -60,4 +60,23 @@ export default defineSchema({
     processedAt: v.optional(v.number()),
     error: v.optional(v.string()),
   }).index("by_provider_event_id", ["providerEventId"]).index("by_received_at", ["receivedAt"]),
+  mockDeliveries: defineTable({
+    providerEventId: v.string(),
+    source: v.union(v.literal("stripe"), v.literal("ghl"), v.literal("admin")),
+    type: v.string(),
+    customerId: v.string(),
+    status: v.union(v.literal("delivered"), v.literal("failed")),
+    attempts: v.number(),
+    statusCode: v.optional(v.number()),
+    error: v.optional(v.string()),
+    createdAt: v.number(),
+  }).index("by_created_at", ["createdAt"]),
+  mockStream: defineTable({
+    key: v.string(),
+    running: v.boolean(),
+    scenario: v.union(v.literal("growth"), v.literal("lifecycle"), v.literal("churn-risk")),
+    intervalMs: v.number(),
+    generation: v.number(),
+    lastRunAt: v.optional(v.number()),
+  }).index("by_key", ["key"]),
 })
