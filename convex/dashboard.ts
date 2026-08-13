@@ -58,9 +58,36 @@ async function writeDashboard(ctx: any, data: typeof defaultDashboardData) {
 }
 
 async function seedAccounts(ctx: any) {
+  const existing = await ctx.db.query("customers").first()
+  if (existing) return
   const now = Date.now()
   for (const [index, account] of defaultAccounts.entries()) {
     await ctx.db.insert("customers", { ...account, updatedAt: now - index * 3_600_000 })
+  }
+}
+
+async function seedDemoEvents(ctx: any) {
+  const existing = await ctx.db.query("webhookEvents").first()
+  if (existing) return
+
+  const now = Date.now()
+  const events = [
+    { providerEventId: "evt_demo_stripe_02", source: "stripe" as const, type: "invoice.payment_succeeded", payload: { customerId: "acct_atlanta_01", amount: 299, currency: "usd", normalizedState: "paid" }, receivedAt: now - 42_000 },
+    { providerEventId: "evt_demo_admin_02", source: "admin" as const, type: "customer.activated", payload: { customerId: "acct_tampa_02", activationEvent: "campaign.launched", normalizedState: "activated" }, receivedAt: now - 96_000 },
+    { providerEventId: "evt_demo_ghl_02", source: "ghl" as const, type: "opportunity.status_changed", payload: { customerId: "acct_dallas_03", pipelineStage: "Trial booked", channelKey: "partners" }, receivedAt: now - 154_000 },
+    { providerEventId: "evt_demo_stripe_01", source: "stripe" as const, type: "customer.subscription.created", payload: { customerId: "acct_charlotte_05", plan: "pro", mrr: 599 }, receivedAt: now - 238_000 },
+    { providerEventId: "evt_demo_admin_01", source: "admin" as const, type: "trial.started", payload: { customerId: "acct_dallas_03", plan: "trial", channelKey: "partners" }, receivedAt: now - 312_000 },
+    { providerEventId: "evt_demo_ghl_01", source: "ghl" as const, type: "contact.created", payload: { customerId: "acct_phoenix_04", channelKey: "organic", attribution: "content" }, receivedAt: now - 421_000 },
+  ]
+
+  for (const event of events) {
+    await ctx.db.insert("webhookEvents", { ...event, status: "processed", processedAt: event.receivedAt + 180 })
+  }
+
+  for (const sourceKey of ["stripe", "ghl", "admin"] as const) {
+    const source = await ctx.db.query("dataSources").withIndex("by_key", (q: any) => q.eq("key", sourceKey)).unique()
+    const latestEvent = events.find((event) => event.source === sourceKey)
+    if (source && latestEvent) await ctx.db.patch(source._id, { lastEventAt: latestEvent.receivedAt })
   }
 }
 
@@ -87,10 +114,10 @@ export const seed = mutation({
   args: {},
   handler: async (ctx) => {
     const existing = await ctx.db.query("dashboardConfig").first()
-    if (existing) return false
-    await writeDashboard(ctx, defaultDashboardData)
+    if (!existing) await writeDashboard(ctx, defaultDashboardData)
     await seedAccounts(ctx)
-    return true
+    await seedDemoEvents(ctx)
+    return !existing
   },
 })
 
@@ -124,7 +151,10 @@ export const clearDemoData = internalMutation({
       if (rows.length === 500) hasMore = true
     }
     if (hasMore) await ctx.scheduler.runAfter(0, internal.dashboard.clearDemoData, {})
-    else await seedAccounts(ctx)
+    else {
+      await seedAccounts(ctx)
+      await seedDemoEvents(ctx)
+    }
   },
 })
 
