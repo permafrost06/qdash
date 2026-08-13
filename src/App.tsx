@@ -267,7 +267,7 @@ export default function App() {
       />
 
       <main className="min-h-screen lg:ml-[218px]">
-        <header className="sticky top-0 z-30 flex h-[68px] items-center justify-between border-b border-[#dcddd8] bg-[#f7f6f2]/92 px-4 backdrop-blur-xl sm:px-6 xl:px-8">
+        <header className="sticky top-0 z-30 flex h-[68px] items-center border-b border-[#dcddd8] bg-[#f7f6f2]/92 px-4 backdrop-blur-xl sm:px-6 xl:px-8">
           <div className="flex items-center gap-3">
             <Button
               variant="ghost"
@@ -279,13 +279,6 @@ export default function App() {
             </Button>
             <span className="text-sm font-bold text-[#263744]">{viewTitles[activeView]}</span>
           </div>
-          <button
-            onClick={() => navigate("sources")}
-            className="flex h-8 items-center gap-2 rounded-full border border-[#d8dad5] bg-white px-3 text-[10px] font-bold text-[#5c676f]"
-          >
-            <span className="size-1.5 rounded-full bg-[#37ab72]" />
-            LIVE DATA
-          </button>
         </header>
 
         <div className="mx-auto max-w-[1320px] p-4 sm:p-6 xl:px-8 xl:py-7">
