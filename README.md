@@ -1,4 +1,4 @@
-# Northstar Analytics
+# QDash Analytics
 
 Event-driven revenue intelligence demo built with React, Convex, Fastify, Tailwind, and Recharts.
 
@@ -16,7 +16,7 @@ Both Vite and the Fastify mock webhook server bind to `0.0.0.0`. Vite proxies `/
 
 - **Edit data** updates baseline monthly, channel, source, and configuration values in Convex.
 - **Webhook Lab** emits individual events, lifecycle scenarios, or a scheduled stream from the separate Fastify process.
-- The default development passcode in this workspace is `northstar-demo`. Change it before sharing a deployment.
+- The default development passcode in this workspace is `qdash-demo`. Change it before sharing a deployment.
 
 Mock events are delivered over HTTP to `/webhooks/stripe`, `/webhooks/ghl`, and `/webhooks/admin`. Convex stores the raw event ledger, deduplicates provider event IDs, normalizes customer state, and updates dashboard aggregates reactively.
 

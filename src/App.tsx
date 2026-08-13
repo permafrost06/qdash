@@ -118,7 +118,7 @@ function Sidebar({ open, onClose, pipelineHealth }: { open: boolean; onClose: ()
         <div className="flex h-[72px] items-center justify-between border-b border-white/8 px-5">
           <div className="flex items-center gap-2.5">
             <div className="grid size-8 place-items-center rounded-lg bg-[#ff6b4a] shadow-[0_5px_16px_rgba(255,107,74,.26)]"><Command className="size-[17px]" strokeWidth={2.4} /></div>
-            <div><div className="text-[15px] font-bold tracking-[-0.02em]">Northstar</div><div className="text-[9px] font-semibold uppercase tracking-[.2em] text-white/40">Intelligence</div></div>
+            <div><div className="text-[15px] font-bold tracking-[-0.02em]">QDash</div><div className="text-[9px] font-semibold uppercase tracking-[.2em] text-white/40">Intelligence</div></div>
           </div>
           <button className="lg:hidden" onClick={onClose}><X className="size-5 text-white/70" /></button>
         </div>

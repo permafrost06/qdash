@@ -61,7 +61,7 @@ function buildEvent(kind: EventKind, context: { customerId?: string; channelKey?
       created: Date.now(),
       data: {
         customerId,
-        email: `${customerId}@northstar-demo.test`,
+        email: `${customerId}@qdash-demo.test`,
         channelKey,
         monthKey: "2026-08",
         mrr,
@@ -80,7 +80,7 @@ async function deliver(kind: EventKind, context?: Parameters<typeof buildEvent>[
     try {
       const response = await fetch(`${webhookOrigin}/webhooks/${source}`, {
         method: "POST",
-        headers: { "content-type": "application/json", "user-agent": "northstar-mock-webhooks/1.0" },
+        headers: { "content-type": "application/json", "user-agent": "qdash-mock-webhooks/1.0" },
         body: JSON.stringify(event),
       })
       if (!response.ok) throw new Error(`${response.status} ${await response.text()}`)
