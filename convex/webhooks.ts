@@ -1,0 +1,81 @@
+import { v } from "convex/values"
+import { internalMutation } from "./_generated/server"
+
+const sourceValidator = v.union(v.literal("stripe"), v.literal("ghl"), v.literal("admin"))
+
+export const ingest = internalMutation({
+  args: { source: sourceValidator, providerEventId: v.string(), type: v.string(), payload: v.any() },
+  handler: async (ctx, event) => {
+    const existing = await ctx.db.query("webhookEvents").withIndex("by_provider_event_id", (q) => q.eq("providerEventId", event.providerEventId)).unique()
+    if (existing) return { duplicate: true }
+
+    const receivedAt = Date.now()
+    const eventId = await ctx.db.insert("webhookEvents", { ...event, status: "processed", receivedAt })
+    const source = await ctx.db.query("dataSources").withIndex("by_key", (q) => q.eq("key", event.source)).unique()
+    if (!source) {
+      await ctx.db.patch(eventId, { status: "rejected", error: "Dashboard has not been seeded" })
+      return { duplicate: false, rejected: true }
+    }
+
+    const monthKey = String(event.payload.monthKey ?? "2026-08")
+    const channelKey = String(event.payload.channelKey ?? "organic")
+    const customerId = String(event.payload.customerId ?? event.payload.id ?? event.providerEventId)
+    const month = await ctx.db.query("monthlyMetrics").withIndex("by_key", (q) => q.eq("key", monthKey)).unique()
+    const channel = await ctx.db.query("channelMetrics").withIndex("by_key", (q) => q.eq("key", channelKey)).unique()
+    const config = await ctx.db.query("dashboardConfig").withIndex("by_key", (q) => q.eq("key", "primary")).unique()
+    const customer = await ctx.db.query("customers").withIndex("by_external_id", (q) => q.eq("externalId", customerId)).unique()
+
+    if (!month || !channel || !config) {
+      await ctx.db.patch(eventId, { status: "rejected", error: "Unknown month or channel" })
+      return { duplicate: false, rejected: true }
+    }
+
+    const setCustomer = async (state: "lead" | "trial" | "activated" | "paid" | "churned", mrr = customer?.mrr ?? 0) => {
+      const value = { externalId: customerId, email: event.payload.email ? String(event.payload.email) : customer?.email, channelKey, state, mrr, updatedAt: receivedAt }
+      if (customer) await ctx.db.patch(customer._id, value)
+      else await ctx.db.insert("customers", value)
+    }
+
+    if (event.source === "ghl" && event.type === "contact.created") {
+      await ctx.db.patch(month._id, { leads: month.leads + 1 })
+      await ctx.db.patch(channel._id, { leads: channel.leads + 1 })
+      await setCustomer("lead")
+    } else if (event.source === "admin" && event.type === "trial.started") {
+      if (customer?.state !== "trial") {
+        await ctx.db.patch(month._id, { trials: month.trials + 1 })
+        await ctx.db.patch(channel._id, { trials: channel.trials + 1 })
+      }
+      await setCustomer("trial")
+    } else if (event.source === "admin" && event.type === "customer.activated") {
+      if (customer?.state !== "activated") await ctx.db.patch(month._id, { activated: month.activated + 1 })
+      await setCustomer("activated")
+    } else if (event.source === "stripe" && event.type === "invoice.payment_succeeded") {
+      const amount = Math.max(0, Number(event.payload.mrr ?? event.payload.amount ?? 0))
+      if (customer?.state !== "paid") {
+        await ctx.db.patch(month._id, { paid: month.paid + 1, mrr: month.mrr + amount })
+        await ctx.db.patch(channel._id, { paid: channel.paid + 1, mrr: channel.mrr + amount })
+        await ctx.db.patch(config._id, { activeCustomers: config.activeCustomers + 1, updatedAt: receivedAt })
+      }
+      await setCustomer("paid", amount)
+    } else if (event.source === "stripe" && event.type === "customer.subscription.deleted") {
+      const amount = Math.max(0, Number(event.payload.mrr ?? customer?.mrr ?? 0))
+      if (customer?.state !== "churned") {
+        await ctx.db.patch(month._id, { churned: month.churned + 1, mrr: Math.max(0, month.mrr - amount) })
+        await ctx.db.patch(channel._id, { mrr: Math.max(0, channel.mrr - amount) })
+        await ctx.db.patch(config._id, { activeCustomers: Math.max(0, config.activeCustomers - 1), updatedAt: receivedAt })
+      }
+      await setCustomer("churned", 0)
+    } else if (event.source === "stripe" && event.type === "customer.subscription.created") {
+      await setCustomer(customer?.state ?? "activated", Number(event.payload.mrr ?? 0))
+    } else if (event.source === "ghl" && event.type === "opportunity.status_changed") {
+      await setCustomer(customer?.state ?? "lead")
+    } else {
+      await ctx.db.patch(eventId, { status: "rejected", error: `Unsupported event type: ${event.type}` })
+      return { duplicate: false, rejected: true }
+    }
+
+    await ctx.db.patch(source._id, { records: source.records + 1, status: "healthy", lastEventAt: receivedAt })
+    await ctx.db.patch(eventId, { processedAt: Date.now() })
+    return { duplicate: false, rejected: false }
+  },
+})
