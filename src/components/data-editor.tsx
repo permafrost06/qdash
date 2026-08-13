@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { RotateCcw, Save, X } from "lucide-react";
+import { ChevronDown, RotateCcw, Save, X } from "lucide-react";
 import type { EditableDashboardData } from "../../shared/dashboard";
 import { Button } from "./ui/button";
 import { cn } from "../lib/utils";
@@ -7,7 +7,7 @@ import { cn } from "../lib/utils";
 type Tab = "overview" | "months" | "channels" | "sources";
 
 const inputClass =
-  "h-9 w-full rounded-md border border-[#d9d9d3] bg-white px-2.5 text-xs outline-none focus:border-[#ff7658] focus:ring-2 focus:ring-[#ff7658]/10";
+  "h-8 w-full rounded-md border border-[#d9d9d3] bg-white px-2.5 text-xs outline-none focus:border-[#008088] focus:ring-2 focus:ring-[#008088]/10 sm:h-9";
 
 function NumberInput({
   value,
@@ -46,6 +46,7 @@ export function DataEditor({
   const [tab, setTab] = useState<Tab>("overview");
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
+  const [expandedRecord, setExpandedRecord] = useState<string | null>(null);
 
   useEffect(() => setDraft(structuredClone(data)), [data, open]);
   if (!open) return null;
@@ -118,7 +119,7 @@ export function DataEditor({
       aria-label="Edit demo data"
     >
       <div className="fine-scrollbar flex h-full w-full max-w-[760px] flex-col overflow-y-auto bg-[#f4f3ef] shadow-2xl">
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[#dcdcd6] bg-white/95 px-5 py-4 backdrop-blur">
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-[#dcdcd6] bg-white/95 px-4 py-3 backdrop-blur sm:px-5 sm:py-4">
           <div>
             <h2 className="text-base font-bold">Edit demo data</h2>
             <p className="mt-0.5 text-[11px] text-[#7c858b]">
@@ -130,14 +131,17 @@ export function DataEditor({
             <X className="size-4" />
           </Button>
         </div>
-        <div className="flex gap-1 overflow-x-auto border-b border-[#deded8] bg-white px-5 py-2">
+        <div className="grid grid-cols-4 gap-1 border-b border-[#deded8] bg-white px-2 py-2 sm:px-5">
           {(["overview", "months", "channels", "sources"] as Tab[]).map(
             (item) => (
               <button
                 key={item}
-                onClick={() => setTab(item)}
+                onClick={() => {
+                  setTab(item);
+                  setExpandedRecord(null);
+                }}
                 className={cn(
-                  "rounded-md px-3 py-1.5 text-xs font-semibold capitalize",
+                  "min-w-0 rounded-md px-1.5 py-1.5 text-[11px] font-semibold capitalize sm:px-3 sm:text-xs",
                   tab === item
                     ? "bg-[#172b3c] text-white"
                     : "text-[#667179] hover:bg-[#f1f1ed]",
@@ -148,7 +152,7 @@ export function DataEditor({
             ),
           )}
         </div>
-        <div className="flex-1 p-5">
+        <div className="flex-1 p-3 sm:p-5">
           {tab === "overview" && (
             <div className="grid gap-4 rounded-xl border border-[#deded8] bg-white p-4 sm:grid-cols-2">
               <label className="space-y-1.5 text-[11px] font-semibold">
@@ -201,16 +205,34 @@ export function DataEditor({
             </div>
           )}
           {tab === "months" && (
-            <div className="space-y-3">
+            <div className="space-y-2 sm:space-y-3">
               {draft.months.map((month, index) => (
                 <div
                   key={month.key}
-                  className="rounded-xl border border-[#deded8] bg-white p-4"
+                  className="overflow-hidden rounded-xl border border-[#deded8] bg-white"
                 >
-                  <div className="mb-3 text-xs font-bold">
-                    {month.label} · {month.key}
-                  </div>
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  <button
+                    type="button"
+                    className="flex w-full items-center gap-3 px-3 py-3 text-left sm:px-4"
+                    onClick={() =>
+                      setExpandedRecord((current) =>
+                        current === `month-${index}` ? null : `month-${index}`,
+                      )
+                    }
+                    aria-expanded={expandedRecord === `month-${index}`}
+                  >
+                    <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[#eaf7f6] text-[10px] font-bold text-[#00727a]">
+                      {month.label}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-xs font-bold">{month.key}</span>
+                      <span className="mt-0.5 block text-[10px] text-[#858c91]">
+                        {month.trials.toLocaleString()} trials · {month.paid.toLocaleString()} paid · ${month.mrr.toLocaleString()} MRR
+                      </span>
+                    </span>
+                    <ChevronDown className={cn("size-4 shrink-0 text-[#8b9296] transition-transform", expandedRecord === `month-${index}` && "rotate-180")} />
+                  </button>
+                  {expandedRecord === `month-${index}` && <div className="grid grid-cols-2 gap-2 border-t border-[#eeeeea] bg-[#fafaf7] p-3 sm:grid-cols-3 sm:gap-3 sm:p-4">
                     {(
                       [
                         "leads",
@@ -232,19 +254,29 @@ export function DataEditor({
                         />
                       </label>
                     ))}
-                  </div>
+                  </div>}
                 </div>
               ))}
             </div>
           )}
           {tab === "channels" && (
-            <div className="space-y-3">
+            <div className="space-y-2 sm:space-y-3">
               {draft.channels.map((channel, index) => (
                 <div
                   key={channel.key}
-                  className="rounded-xl border border-[#deded8] bg-white p-4"
+                  className="overflow-hidden rounded-xl border border-[#deded8] bg-white"
                 >
-                  <label className="mb-3 block space-y-1 text-[10px] font-semibold">
+                  <button
+                    type="button"
+                    className="flex w-full items-center gap-3 px-3 py-3 text-left sm:px-4"
+                    onClick={() => setExpandedRecord((current) => current === `channel-${index}` ? null : `channel-${index}`)}
+                    aria-expanded={expandedRecord === `channel-${index}`}
+                  >
+                    <span className="size-3 shrink-0 rounded-full" style={{ background: channel.color }} />
+                    <span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold">{channel.name}</span><span className="mt-0.5 block text-[10px] text-[#858c91]">{channel.trials.toLocaleString()} trials · {channel.paid.toLocaleString()} paid · ${channel.mrr.toLocaleString()} MRR</span></span>
+                    <ChevronDown className={cn("size-4 shrink-0 text-[#8b9296] transition-transform", expandedRecord === `channel-${index}` && "rotate-180")} />
+                  </button>
+                  {expandedRecord === `channel-${index}` && <div className="border-t border-[#eeeeea] bg-[#fafaf7] p-3 sm:p-4"><label className="mb-2 block space-y-1 text-[10px] font-semibold sm:mb-3">
                     Growth motion name
                     <input
                       className={inputClass}
@@ -254,7 +286,7 @@ export function DataEditor({
                       }
                     />
                   </label>
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
                     {(
                       ["leads", "trials", "paid", "mrr", "priorMrr"] as const
                     ).map((key) => (
@@ -269,19 +301,29 @@ export function DataEditor({
                         />
                       </label>
                     ))}
-                  </div>
+                  </div></div>}
                 </div>
               ))}
             </div>
           )}
           {tab === "sources" && (
-            <div className="space-y-3">
+            <div className="space-y-2 sm:space-y-3">
               {draft.sources.map((source, index) => (
                 <div
                   key={source.key}
-                  className="grid gap-3 rounded-xl border border-[#deded8] bg-white p-4 sm:grid-cols-2"
+                  className="overflow-hidden rounded-xl border border-[#deded8] bg-white"
                 >
-                  <label className="space-y-1 text-[10px] font-semibold">
+                  <button
+                    type="button"
+                    className="flex w-full items-center gap-3 px-3 py-3 text-left sm:px-4"
+                    onClick={() => setExpandedRecord((current) => current === `source-${index}` ? null : `source-${index}`)}
+                    aria-expanded={expandedRecord === `source-${index}`}
+                  >
+                    <span className="grid size-8 shrink-0 place-items-center rounded-lg text-xs font-black text-white" style={{ background: source.color }}>{source.initial}</span>
+                    <span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold">{source.name}</span><span className="mt-0.5 block truncate text-[10px] text-[#858c91]">{source.records.toLocaleString()} records · {source.detail}</span></span>
+                    <ChevronDown className={cn("size-4 shrink-0 text-[#8b9296] transition-transform", expandedRecord === `source-${index}` && "rotate-180")} />
+                  </button>
+                  {expandedRecord === `source-${index}` && <div className="grid grid-cols-2 gap-2 border-t border-[#eeeeea] bg-[#fafaf7] p-3 sm:gap-3 sm:p-4"><label className="space-y-1 text-[10px] font-semibold">
                     Source name
                     <input
                       className={inputClass}
@@ -300,7 +342,7 @@ export function DataEditor({
                       }
                     />
                   </label>
-                  <label className="space-y-1 text-[10px] font-semibold sm:col-span-2">
+                  <label className="col-span-2 space-y-1 text-[10px] font-semibold">
                     Description
                     <input
                       className={inputClass}
@@ -309,14 +351,14 @@ export function DataEditor({
                         updateSource(index, "detail", event.target.value)
                       }
                     />
-                  </label>
+                  </label></div>}
                 </div>
               ))}
             </div>
           )}
         </div>
-        <div className="sticky bottom-0 border-t border-[#dcdcd6] bg-white p-4">
-          <div className="mb-3 flex flex-col gap-2 sm:flex-row">
+        <div className="sticky bottom-0 z-10 border-t border-[#dcdcd6] bg-white/95 p-3 backdrop-blur sm:p-4">
+          <div className="flex flex-col gap-2 sm:mb-3 sm:flex-row">
             <input
               type="password"
               className={cn(inputClass, "sm:max-w-[240px]")}
@@ -325,7 +367,7 @@ export function DataEditor({
               placeholder="Editor passcode"
             />
             <div className="flex flex-1 gap-2">
-              <Button
+              <Button size="sm"
                 variant="outline"
                 disabled={busy}
                 onClick={() =>
@@ -335,7 +377,7 @@ export function DataEditor({
                 <RotateCcw className="size-3.5" />
                 Reset
               </Button>
-              <Button
+              <Button size="sm"
                 className="ml-auto"
                 disabled={busy}
                 onClick={() =>
