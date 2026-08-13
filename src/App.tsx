@@ -1,5 +1,5 @@
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { useMutation, useQuery } from "convex/react";
+import { useQuery } from "convex/react";
 import {
   Activity,
   ArrowDownRight,
@@ -21,18 +21,15 @@ import {
   LayoutDashboard,
   Link2,
   Menu,
-  Radio,
   MousePointer2,
   Search,
-  Settings,
-  SlidersHorizontal,
   Sparkles,
   Users,
   Workflow,
   X,
   Zap,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   Area,
   AreaChart,
@@ -49,12 +46,9 @@ import {
 } from "recharts";
 import { Badge } from "./components/ui/badge";
 import { Button } from "./components/ui/button";
-import { DataEditor } from "./components/data-editor";
-import { WebhookLab } from "./components/webhook-lab";
 import { WorkspaceView, type View } from "./components/workspace-view";
 import { cn } from "./lib/utils";
 import { api } from "../convex/_generated/api";
-import type { EditableDashboardData } from "../shared/dashboard";
 
 const navItems = [
   { id: "overview" as const, name: "Overview", icon: LayoutDashboard },
@@ -151,14 +145,12 @@ function Sidebar({
   pipelineHealth,
   activeView,
   onNavigate,
-  onOpenSettings,
 }: {
   open: boolean;
   onClose: () => void;
   pipelineHealth: number;
   activeView: View;
   onNavigate: (view: View) => void;
-  onOpenSettings: () => void;
 }) {
   const navigate = (view: View) => {
     onNavigate(view);
@@ -282,10 +274,7 @@ function Sidebar({
             <span>{pipelineHealth.toFixed(1)}%</span>
           </div>
         </div>
-        <button
-          onClick={onOpenSettings}
-          className="flex h-[66px] w-full items-center gap-3 border-t border-white/8 px-4 text-left hover:bg-white/[.04]"
-        >
+        <div className="flex h-[66px] w-full items-center gap-3 border-t border-white/8 px-4 text-left">
           <div className="grid size-8 place-items-center rounded-full bg-[#b9dfdf] text-xs font-bold text-[#005e64]">
             RE
           </div>
@@ -293,8 +282,7 @@ function Sidebar({
             <div className="truncate text-[12px] font-semibold">Growth Ops</div>
             <div className="text-[10px] text-white/38">Q-Dash team</div>
           </div>
-          <Settings className="size-4 text-white/30" />
-        </button>
+        </div>
       </aside>
     </>
   );
@@ -328,19 +316,10 @@ function App() {
   const [activeView, setActiveView] = useState<View>("overview");
   const [segment, setSegment] = useState("all");
   const [notificationsRead, setNotificationsRead] = useState(false);
-  const [editorOpen, setEditorOpen] = useState(false);
-  const [labOpen, setLabOpen] = useState(false);
   const dashboard = useQuery(api.dashboard.get);
   const recentEvents =
     useQuery(api.dashboard.recentEvents, { limit: 50 }) ?? [];
   const customers = useQuery(api.dashboard.customers, { limit: 200 }) ?? [];
-  const seedDashboard = useMutation(api.dashboard.seed);
-  const saveDashboard = useMutation(api.dashboard.save);
-  const resetDashboard = useMutation(api.dashboard.reset);
-
-  useEffect(() => {
-    if (dashboard === null) void seedDashboard();
-  }, [dashboard, seedDashboard]);
 
   if (!dashboard) {
     return (
@@ -451,23 +430,6 @@ function App() {
         pipelineHealth={dashboard.config.pipelineHealth}
         activeView={activeView}
         onNavigate={navigate}
-        onOpenSettings={() => setEditorOpen(true)}
-      />
-      <DataEditor
-        open={editorOpen}
-        data={dashboard as EditableDashboardData}
-        onClose={() => setEditorOpen(false)}
-        onSave={async (data, passcode) => {
-          await saveDashboard({ data, passcode });
-        }}
-        onReset={async (passcode) => {
-          await resetDashboard({ passcode });
-        }}
-      />
-      <WebhookLab
-        open={labOpen}
-        onClose={() => setLabOpen(false)}
-        receivedEvents={recentEvents}
       />
       <main className="min-h-screen lg:ml-[226px]">
         <header className="sticky top-0 z-30 flex h-[72px] items-center justify-between border-b border-[#dcddd8] bg-[#f7f6f2]/90 px-4 backdrop-blur-xl sm:px-6 xl:px-8">
@@ -588,15 +550,8 @@ function App() {
                     </div>
                   </div>
                   <DropdownMenu.Item
-                    onSelect={() => setEditorOpen(true)}
-                    className="mt-1 flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-xs outline-none hover:bg-[#f2f2ee]"
-                  >
-                    <Settings className="size-3.5" />
-                    Workspace settings
-                  </DropdownMenu.Item>
-                  <DropdownMenu.Item
                     onSelect={() => navigate("sources")}
-                    className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-xs outline-none hover:bg-[#f2f2ee]"
+                    className="mt-1 flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-xs outline-none hover:bg-[#f2f2ee]"
                   >
                     <Database className="size-3.5" />
                     Data connections
@@ -707,14 +662,6 @@ function App() {
                       </DropdownMenu.Content>
                     </DropdownMenu.Portal>
                   </DropdownMenu.Root>
-                  <Button variant="outline" onClick={() => setEditorOpen(true)}>
-                    <SlidersHorizontal className="size-4" />
-                    Edit data
-                  </Button>
-                  <Button onClick={() => setLabOpen(true)}>
-                    <Radio className="size-4" />
-                    Webhook Lab
-                  </Button>
                 </div>
               </section>
 
@@ -1111,11 +1058,11 @@ function App() {
                       ))}
                     </div>
                     <button
-                      onClick={() => setLabOpen(true)}
+                      onClick={() => navigate("events")}
                       className="mt-4 flex w-full items-center justify-center gap-1 border-t border-[#eeeeea] pt-3 text-[9px] font-bold text-[#435b69]"
                     >
                       <Activity className="size-3" />
-                      Open ingestion monitor
+                      View event stream
                     </button>
                   </div>
                 </div>
@@ -1124,11 +1071,9 @@ function App() {
           ) : (
             <WorkspaceView
               view={activeView}
-              dashboard={dashboard as EditableDashboardData}
+              dashboard={dashboard}
               customers={customers}
               events={recentEvents}
-              onOpenLab={() => setLabOpen(true)}
-              onOpenEditor={() => setEditorOpen(true)}
               onNavigate={navigate}
             />
           )}

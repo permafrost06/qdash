@@ -2,21 +2,11 @@ import { useState } from "react";
 import {
   Activity,
   ArrowRight,
-  BarChart3,
-  CheckCircle2,
-  Database,
-  Filter,
-  Radio,
   Search,
-  SlidersHorizontal,
-  Users,
-  Workflow,
 } from "lucide-react";
 import {
   Area,
   AreaChart,
-  Bar,
-  BarChart,
   CartesianGrid,
   ResponsiveContainer,
   Tooltip,
@@ -107,11 +97,9 @@ function PageHeader({
 function EmptyState({
   title,
   description,
-  onAction,
 }: {
   title: string;
   description: string;
-  onAction: () => void;
 }) {
   return (
     <div
@@ -128,10 +116,6 @@ function EmptyState({
         <p className="mx-auto mt-2 max-w-sm text-xs leading-5 text-[#7c858b]">
           {description}
         </p>
-        <Button className="mt-4" onClick={onAction}>
-          <Radio className="size-4" />
-          Open Webhook Lab
-        </Button>
       </div>
     </div>
   );
@@ -142,16 +126,12 @@ export function WorkspaceView({
   dashboard,
   customers,
   events,
-  onOpenLab,
-  onOpenEditor,
   onNavigate,
 }: {
   view: Exclude<View, "overview">;
   dashboard: EditableDashboardData;
   customers: Customer[];
   events: WebhookEvent[];
-  onOpenLab: () => void;
-  onOpenEditor: () => void;
   onNavigate: (view: View) => void;
 }) {
   const [query, setQuery] = useState("");
@@ -206,12 +186,6 @@ export function WorkspaceView({
           eyebrow="REsimpli metric catalog"
           title="KPI Explorer"
           description="One definition layer for investor-account acquisition, activation, monetization, and retention."
-          actions={
-            <Button variant="outline" onClick={onOpenEditor}>
-              <SlidersHorizontal className="size-4" />
-              Edit targets
-            </Button>
-          }
         />
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {metrics.map((metric) => (
@@ -283,18 +257,11 @@ export function WorkspaceView({
           eyebrow="Investor account records"
           title="Accounts"
           description="Normalized REsimpli accounts assembled across GHL acquisition, Stripe billing, and first-party product activity."
-          actions={
-            <Button onClick={onOpenLab}>
-              <Radio className="size-4" />
-              Generate account
-            </Button>
-          }
         />
         {customers.length === 0 ? (
           <EmptyState
             title="No webhook accounts yet"
-            description="Run a lifecycle scenario to create an investor account across GHL, REsimpli product events, and Stripe."
-            onAction={onOpenLab}
+            description="No investor account lifecycle records are available for the selected dataset."
           />
         ) : (
           <div className={card}>
@@ -467,18 +434,11 @@ export function WorkspaceView({
           eyebrow="Investor activation"
           title="Trial journeys"
           description="Follow an investor account from GHL lead to REsimpli trial, first product value, and Stripe subscription."
-          actions={
-            <Button onClick={onOpenLab}>
-              <Workflow className="size-4" />
-              Run lifecycle
-            </Button>
-          }
         />
         {customers.length === 0 ? (
           <EmptyState
             title="No trial journeys to visualize"
-            description="Generate a lifecycle to watch one investor account move from marketing lead to paid subscriber."
-            onAction={onOpenLab}
+            description="No investor account journeys are available for the selected dataset."
           />
         ) : (
           <>
@@ -546,18 +506,6 @@ export function WorkspaceView({
           eyebrow="REsimpli data cloud"
           title="Data sources"
           description="GHL acquisition, Stripe billing, and REsimpli product usage joined at the investor-account level."
-          actions={
-            <>
-              <Button variant="outline" onClick={onOpenEditor}>
-                <SlidersHorizontal className="size-4" />
-                Edit sources
-              </Button>
-              <Button onClick={onOpenLab}>
-                <Radio className="size-4" />
-                Test webhooks
-              </Button>
-            </>
-          }
         />
         <div className="grid gap-3 lg:grid-cols-3">
           {dashboard.sources.map((source) => (
@@ -627,12 +575,6 @@ export function WorkspaceView({
         eyebrow="Webhook audit log"
         title="Event stream"
         description="Every received provider event, processing result, and normalized payload in one traceable ledger."
-        actions={
-          <Button onClick={onOpenLab}>
-            <Radio className="size-4" />
-            Emit event
-          </Button>
-        }
       />
       <div className={card}>
         <div className="flex items-center justify-between gap-3 border-b border-[#e9e9e5] p-4">
@@ -655,8 +597,7 @@ export function WorkspaceView({
           <div className="p-8">
             <EmptyState
               title="The event ledger is empty"
-              description="Emit an event to test delivery, deduplication, normalization, and reactive dashboard updates."
-              onAction={onOpenLab}
+              description="No provider events are available for the selected dataset."
             />
           </div>
         ) : (
