@@ -101,13 +101,11 @@ function Sidebar({
   onClose,
   activeView,
   onNavigate,
-  pipelineHealth,
 }: {
   open: boolean;
   onClose: () => void;
   activeView: View;
   onNavigate: (view: View) => void;
-  pipelineHealth: number;
 }) {
   const navigate = (view: View) => {
     onNavigate(view);
@@ -169,25 +167,6 @@ function Sidebar({
           ))}
         </nav>
 
-        <button
-          onClick={() => navigate("sources")}
-          className="mx-3 mb-4 rounded-xl border border-white/[.08] bg-white/[.04] p-3 text-left"
-        >
-          <div className="mb-2 flex items-center justify-between text-[10px] font-semibold text-white/65">
-            <span>Pipeline health</span>
-            <span className="text-[#78d6a5]">{pipelineHealth.toFixed(1)}%</span>
-          </div>
-          <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
-            <div
-              className="h-full rounded-full bg-[#4dc386]"
-              style={{ width: `${pipelineHealth}%` }}
-            />
-          </div>
-          <div className="mt-2 flex items-center gap-1.5 text-[9px] text-white/35">
-            <span className="size-1.5 rounded-full bg-[#4dc386]" />
-            3 sources streaming
-          </div>
-        </button>
       </aside>
     </>
   );
@@ -262,7 +241,6 @@ export default function App() {
         onClose={() => setSidebarOpen(false)}
         activeView={activeView}
         onNavigate={navigate}
-        pipelineHealth={dashboard.config.pipelineHealth}
       />
 
       <main className="min-h-screen lg:ml-[218px]">
@@ -276,26 +254,20 @@ export default function App() {
             >
               <Menu className="size-5" />
             </Button>
-            <span className="text-sm font-bold text-[#263744]">{viewTitles[activeView]}</span>
+            <span className="text-lg font-bold tracking-[-0.025em] text-[#142737]">
+              {viewTitles[activeView]}
+            </span>
           </div>
         </header>
 
         <div className="mx-auto max-w-[1320px] p-4 sm:p-6 xl:px-8 xl:py-7">
           {activeView === "overview" ? (
             <>
-              <section className="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-                <div>
-                  <span className="mb-2 hidden text-[10px] text-[#8b9195] sm:block">
-                    Updated {elapsed(dashboard.config.updatedAt)}
-                  </span>
-                  <h1 className="text-[28px] font-bold tracking-[-0.045em] text-[#142737] sm:text-[32px]">
-                    Growth dashboard
-                  </h1>
-                  <p className="mt-1 max-w-xl text-[13px] text-[#737d84]">
-                    Subscription and lifecycle performance from one normalized customer record.
-                  </p>
-                </div>
-                <label className="relative flex items-center">
+              <section className="mb-5 flex items-center justify-between gap-3">
+                <span className="hidden text-[10px] text-[#8b9195] sm:block">
+                  Updated {elapsed(dashboard.config.updatedAt)}
+                </span>
+                <label className="relative ml-auto flex items-center">
                   <CalendarDays className="pointer-events-none absolute left-3 size-4 text-[#68747b]" />
                   <select
                     value={range}
