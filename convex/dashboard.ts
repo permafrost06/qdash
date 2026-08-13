@@ -1,5 +1,5 @@
 import { v } from "convex/values"
-import { defaultDashboardData } from "../shared/dashboard"
+import { defaultAccounts, defaultDashboardData } from "../shared/dashboard"
 import { mutation, query } from "./_generated/server"
 
 const configValidator = v.object({
@@ -56,6 +56,13 @@ async function writeDashboard(ctx: any, data: typeof defaultDashboardData) {
   await replaceTable(ctx, "dataSources", data.sources)
 }
 
+async function seedAccounts(ctx: any) {
+  const now = Date.now()
+  for (const [index, account] of defaultAccounts.entries()) {
+    await ctx.db.insert("customers", { ...account, updatedAt: now - index * 3_600_000 })
+  }
+}
+
 export const get = query({
   args: {},
   handler: async (ctx) => {
@@ -81,6 +88,7 @@ export const seed = mutation({
     const existing = await ctx.db.query("dashboardConfig").first()
     if (existing) return false
     await writeDashboard(ctx, defaultDashboardData)
+    await seedAccounts(ctx)
     return true
   },
 })
@@ -103,6 +111,7 @@ export const reset = mutation({
       const rows = await ctx.db.query(table).collect()
       for (const row of rows) await ctx.db.delete(row._id)
     }
+    await seedAccounts(ctx)
   },
 })
 

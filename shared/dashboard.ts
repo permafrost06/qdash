@@ -58,7 +58,7 @@ export const defaultDashboardData: EditableDashboardData = {
     activeCustomers: 1842,
     priorActiveCustomers: 1736,
     churnTarget: 3,
-    insight: "Activation to paid improved after the onboarding update.",
+    insight: "Accounts that import a seller list and launch a campaign in week one convert 2.4× better.",
     pipelineHealth: 99.9,
     updatedAt: now,
   },
@@ -77,14 +77,23 @@ export const defaultDashboardData: EditableDashboardData = {
     { key: "2026-08", label: "Aug", leads: 3840, trials: 631, activated: 402, paid: 242, mrr: 127460, churned: 50 },
   ],
   channels: [
-    { key: "paid-social", name: "Paid social", leads: 1426, trials: 842, paid: 352, mrr: 48290, priorMrr: 42960, color: "#ff6b4a" },
-    { key: "organic", name: "Organic search", leads: 938, trials: 579, paid: 227, mrr: 34810, priorMrr: 32200, color: "#19364c" },
-    { key: "referral", name: "Partner referral", leads: 711, trials: 426, paid: 160, mrr: 25640, priorMrr: 24510, color: "#e4a05d" },
-    { key: "outbound", name: "Outbound", leads: 765, trials: 301, paid: 88, mrr: 18720, priorMrr: 19260, color: "#bac4c1" },
+    { key: "self-serve", name: "Self-serve trial", leads: 1426, trials: 842, paid: 352, mrr: 48290, priorMrr: 42960, color: "#008088" },
+    { key: "sales-demo", name: "Sales demo", leads: 938, trials: 579, paid: 227, mrr: 34810, priorMrr: 32200, color: "#183b47" },
+    { key: "partners", name: "Partner & community", leads: 711, trials: 426, paid: 160, mrr: 25640, priorMrr: 24510, color: "#e2a35d" },
+    { key: "organic", name: "Organic content", leads: 765, trials: 301, paid: 88, mrr: 18720, priorMrr: 19260, color: "#aabfbd" },
   ],
   sources: [
     { key: "stripe", name: "Stripe", detail: "Payments & subscriptions", color: "#635bff", initial: "S", records: 48200, status: "healthy", lastEventAt: now - 32_000 },
     { key: "ghl", name: "GoHighLevel", detail: "Contacts & opportunities", color: "#31b26d", initial: "G", records: 92800, status: "healthy", lastEventAt: now - 60_000 },
-    { key: "admin", name: "Admin Panel", detail: "Product activity", color: "#172838", initial: "A", records: 1_200_000, status: "healthy", lastEventAt: now - 18_000 },
+    { key: "admin", name: "REsimpli Product", detail: "Lists, campaigns & AI activity", color: "#008088", initial: "R", records: 1_200_000, status: "healthy", lastEventAt: now - 18_000 },
   ],
 }
+
+export const defaultAccounts = [
+  { externalId: "acct_atlanta_01", email: "maria@peachstatehomes.test", channelKey: "self-serve", state: "paid" as const, mrr: 299 },
+  { externalId: "acct_tampa_02", email: "james@suncoastbuyers.test", channelKey: "sales-demo", state: "activated" as const, mrr: 0 },
+  { externalId: "acct_dallas_03", email: "kevin@lonestarinvest.test", channelKey: "partners", state: "trial" as const, mrr: 0 },
+  { externalId: "acct_phoenix_04", email: "sarah@desertdoor.test", channelKey: "organic", state: "lead" as const, mrr: 0 },
+  { externalId: "acct_charlotte_05", email: "operations@queencityrei.test", channelKey: "sales-demo", state: "paid" as const, mrr: 599 },
+  { externalId: "acct_columbus_06", email: "mike@buckeyehomeoffers.test", channelKey: "self-serve", state: "churned" as const, mrr: 0 },
+]

@@ -42,7 +42,7 @@ const eventTypes: Record<EventKind, { source: Source; type: string }> = {
   cancellation: { source: "stripe", type: "customer.subscription.deleted" },
 }
 
-const channelKeys = ["paid-social", "organic", "referral", "outbound"]
+const channelKeys = ["self-serve", "sales-demo", "partners", "organic"]
 
 function authorize(request: { headers: Record<string, unknown> }) {
   if (!controlPasscode || request.headers["x-demo-passcode"] !== controlPasscode) throw Object.assign(new Error("Invalid control passcode"), { statusCode: 401 })
@@ -52,7 +52,8 @@ function buildEvent(kind: EventKind, context: { customerId?: string; channelKey?
   const definition = eventTypes[kind]
   const customerId = context.customerId ?? `cus_demo_${randomUUID().slice(0, 8)}`
   const channelKey = context.channelKey ?? channelKeys[Math.floor(Math.random() * channelKeys.length)]
-  const mrr = context.mrr ?? [49, 79, 99, 149][Math.floor(Math.random() * 4)]
+  const mrr = context.mrr ?? [149, 299, 599][Math.floor(Math.random() * 3)]
+  const plan = mrr >= 599 ? "Enterprise" : mrr >= 299 ? "Pro" : "Basic"
   return {
     source: definition.source,
     event: {
@@ -61,11 +62,13 @@ function buildEvent(kind: EventKind, context: { customerId?: string; channelKey?
       created: Date.now(),
       data: {
         customerId,
-        email: `${customerId}@qdash-demo.test`,
+        email: `${customerId}@resimpli-demo.test`,
         channelKey,
         monthKey: "2026-08",
         mrr,
         amount: mrr,
+        plan,
+        activationSignal: kind === "activation" ? ["seller_list_imported", "first_skip_trace", "drip_campaign_launched", "ai_call_completed"][Math.floor(Math.random() * 4)] : undefined,
         opportunityStatus: kind === "lead" ? "open" : undefined,
       },
     },
@@ -80,7 +83,7 @@ async function deliver(kind: EventKind, context?: Parameters<typeof buildEvent>[
     try {
       const response = await fetch(`${webhookOrigin}/webhooks/${source}`, {
         method: "POST",
-        headers: { "content-type": "application/json", "user-agent": "qdash-mock-webhooks/1.0" },
+        headers: { "content-type": "application/json", "user-agent": "resimpli-mock-webhooks/1.0" },
         body: JSON.stringify(event),
       })
       if (!response.ok) throw new Error(`${response.status} ${await response.text()}`)
@@ -102,12 +105,14 @@ async function deliver(kind: EventKind, context?: Parameters<typeof buildEvent>[
 async function runScenario(selected: Scenario) {
   const customerId = `cus_demo_${randomUUID().slice(0, 8)}`
   const channelKey = channelKeys[Math.floor(Math.random() * channelKeys.length)]
+  const mrr = [149, 299, 599][Math.floor(Math.random() * 3)]
+  const context = { customerId, channelKey, mrr }
   if (selected === "churn-risk") {
-    return [await deliver("subscription", { customerId, channelKey }), await deliver("payment", { customerId, channelKey }), await deliver("cancellation", { customerId, channelKey })]
+    return [await deliver("subscription", context), await deliver("payment", context), await deliver("cancellation", context)]
   }
   const kinds: EventKind[] = selected === "lifecycle" ? ["lead", "trial", "activation", "subscription", "payment"] : ["lead", "trial", "activation", "payment"]
   const result: Delivery[] = []
-  for (const kind of kinds) result.push(await deliver(kind, { customerId, channelKey }))
+  for (const kind of kinds) result.push(await deliver(kind, context))
   return result
 }
 
