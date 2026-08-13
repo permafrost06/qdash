@@ -186,7 +186,7 @@ function Sidebar({
             </div>
             <div>
               <div className="text-[15px] font-bold tracking-[-0.02em]">
-                REsimpli
+                Q-Dash
               </div>
               <div className="text-[9px] font-semibold uppercase tracking-[.2em] text-white/40">
                 Growth intelligence
@@ -291,7 +291,7 @@ function Sidebar({
           </div>
           <div className="min-w-0 flex-1">
             <div className="truncate text-[12px] font-semibold">Growth Ops</div>
-            <div className="text-[10px] text-white/38">REsimpli team</div>
+            <div className="text-[10px] text-white/38">Q-Dash team</div>
           </div>
           <Settings className="size-4 text-white/30" />
         </button>
@@ -584,7 +584,7 @@ function App() {
                   <div className="border-b border-[#eeeeea] px-2 py-2">
                     <div className="text-[11px] font-bold">Growth Ops</div>
                     <div className="text-[9px] text-[#8b9296]">
-                      REsimpli team
+                      Q-Dash team
                     </div>
                   </div>
                   <DropdownMenu.Item
@@ -1133,7 +1133,7 @@ function App() {
             />
           )}
           <footer className="flex items-center justify-between px-1 py-5 text-[9px] text-[#989da0]">
-            <span>REsimpli growth warehouse · Updated continuously</span>
+            <span>Q-Dash growth warehouse · Updated continuously</span>
             <div className="flex gap-4">
               <span className="flex items-center gap-1">
                 <Clock3 className="size-3" />
