@@ -23,7 +23,6 @@ import {
 } from "recharts";
 import { api } from "../convex/_generated/api";
 import { WorkspaceView, type View } from "./components/workspace-view";
-import { Badge } from "./components/ui/badge";
 import { Button } from "./components/ui/button";
 import { cn } from "./lib/utils";
 
@@ -286,14 +285,9 @@ export default function App() {
             <>
               <section className="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
                 <div>
-                  <div className="mb-2 flex items-center gap-2">
-                    <Badge className="border-[#b9dfdf] bg-[#eaf7f6] text-[#00727a]">
-                      Unified from Stripe, GHL, and Product
-                    </Badge>
-                    <span className="hidden text-[10px] text-[#8b9195] sm:inline">
-                      Updated {elapsed(dashboard.config.updatedAt)}
-                    </span>
-                  </div>
+                  <span className="mb-2 hidden text-[10px] text-[#8b9195] sm:block">
+                    Updated {elapsed(dashboard.config.updatedAt)}
+                  </span>
                   <h1 className="text-[28px] font-bold tracking-[-0.045em] text-[#142737] sm:text-[32px]">
                     Growth dashboard
                   </h1>
