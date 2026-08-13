@@ -228,7 +228,7 @@ export default function App() {
       <div className="grid min-h-screen place-items-center bg-[#f2f1ed]">
         <div className="text-center">
           <div className="mx-auto mb-3 size-8 animate-spin rounded-full border-2 border-[#d7d7d1] border-t-[#008088]" />
-          <p className="text-xs font-semibold text-[#68737b]">Loading warehouse data...</p>
+          <p className="text-xs font-semibold text-[#68737b]">Loading...</p>
         </div>
       </div>
     );
