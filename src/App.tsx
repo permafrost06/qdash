@@ -890,7 +890,79 @@ function App() {
                       <ArrowRight className="size-3" />
                     </button>
                   </div>
-                  <div className="fine-scrollbar overflow-x-auto">
+                  <div className="divide-y divide-[#eeeeea] sm:hidden">
+                    {dashboard.channels.map((row) => {
+                      const trend = percentChange(row.mrr, row.priorMrr);
+                      return (
+                        <div key={row.key} className="p-4">
+                          <div className="mb-3 flex items-center gap-2.5">
+                            <span
+                              className="size-2.5 shrink-0 rounded-full"
+                              style={{ background: row.color }}
+                            />
+                            <span className="text-[13px] font-bold">
+                              {row.name}
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+                            <div>
+                              <div className="text-[9px] font-bold uppercase tracking-[.08em] text-[#959b9e]">
+                                Leads
+                              </div>
+                              <div className="mt-1 text-xs font-semibold text-[#536069]">
+                                {integer.format(row.leads)}
+                              </div>
+                            </div>
+                            <div>
+                              <div className="text-[9px] font-bold uppercase tracking-[.08em] text-[#959b9e]">
+                                Trials
+                              </div>
+                              <div className="mt-1 text-xs font-semibold text-[#536069]">
+                                {integer.format(row.trials)}
+                              </div>
+                            </div>
+                            <div>
+                              <div className="text-[9px] font-bold uppercase tracking-[.08em] text-[#959b9e]">
+                                Trial → paid
+                              </div>
+                              <div className="mt-1 text-xs font-bold">
+                                {(
+                                  (row.paid / Math.max(row.trials, 1)) *
+                                  100
+                                ).toFixed(1)}
+                                %
+                              </div>
+                            </div>
+                            <div>
+                              <div className="text-[9px] font-bold uppercase tracking-[.08em] text-[#959b9e]">
+                                MRR
+                              </div>
+                              <div className="mt-1 text-xs font-bold">
+                                {money.format(row.mrr)}
+                              </div>
+                            </div>
+                            <div className="col-span-2 flex items-center justify-between rounded-lg bg-[#f6f7f4] px-3 py-2">
+                              <span className="text-[9px] font-bold uppercase tracking-[.08em] text-[#959b9e]">
+                                MRR trend
+                              </span>
+                              <span
+                                className={cn(
+                                  "text-[11px] font-bold",
+                                  trend > 0
+                                    ? "text-[#278255]"
+                                    : "text-[#cf593e]",
+                                )}
+                              >
+                                {trend > 0 ? "+" : ""}
+                                {trend.toFixed(1)}%
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="fine-scrollbar hidden overflow-x-auto sm:block">
                     <table className="w-full min-w-[610px] text-left">
                       <thead>
                         <tr className="border-b border-[#eeeeea] text-[9px] font-bold uppercase tracking-[.08em] text-[#959b9e]">

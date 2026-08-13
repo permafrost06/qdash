@@ -288,7 +288,52 @@ export function WorkspaceView({
                 <option value="churned">Churned</option>
               </select>
             </div>
-            <div className="fine-scrollbar overflow-x-auto">
+            <div className="divide-y divide-[#eeeeea] sm:hidden">
+              {filtered.map((customer) => (
+                <div key={customer._id} className="p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="truncate text-xs font-bold">
+                        {customer.email ?? customer.externalId}
+                      </div>
+                      <div className="mt-0.5 truncate text-[9px] text-[#92989c]">
+                        {customer.externalId}
+                      </div>
+                    </div>
+                    <Badge
+                      className={cn(
+                        "shrink-0 border-0 capitalize",
+                        stateColors[customer.state],
+                      )}
+                    >
+                      {customer.state}
+                    </Badge>
+                  </div>
+                  <div className="mt-3 grid grid-cols-2 gap-3 rounded-lg bg-[#f6f7f4] p-3">
+                    <div>
+                      <div className="text-[9px] font-bold uppercase tracking-wider text-[#959b9e]">
+                        Growth motion
+                      </div>
+                      <div className="mt-1 text-[11px] font-semibold capitalize">
+                        {customer.channelKey.replace("-", " ")}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[9px] font-bold uppercase tracking-wider text-[#959b9e]">
+                        MRR
+                      </div>
+                      <div className="mt-1 text-[11px] font-bold">
+                        {money.format(customer.mrr)}
+                      </div>
+                    </div>
+                    <div className="col-span-2 border-t border-[#e4e5e1] pt-2 text-[9px] text-[#788188]">
+                      Updated {new Date(customer.updatedAt).toLocaleString()}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="fine-scrollbar hidden overflow-x-auto sm:block">
               <table className="w-full min-w-[680px] text-left">
                 <thead>
                   <tr className="border-b border-[#eeeeea] text-[9px] uppercase tracking-wider text-[#959b9e]">
