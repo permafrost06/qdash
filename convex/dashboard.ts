@@ -81,7 +81,15 @@ async function seedDemoEvents(ctx: any) {
   ]
 
   for (const event of events) {
-    await ctx.db.insert("webhookEvents", { ...event, status: "processed", processedAt: event.receivedAt + 180 })
+    const eventId = await ctx.db.insert("webhookEvents", {
+      providerEventId: event.providerEventId,
+      source: event.source,
+      type: event.type,
+      status: "processed",
+      receivedAt: event.receivedAt,
+      processedAt: event.receivedAt + 180,
+    })
+    await ctx.db.insert("webhookEventPayloads", { eventId, payload: event.payload })
   }
 
   for (const sourceKey of ["stripe", "ghl", "admin"] as const) {
@@ -145,7 +153,7 @@ export const clearDemoData = internalMutation({
   args: {},
   handler: async (ctx) => {
     let hasMore = false
-    for (const table of ["customers", "webhookEvents", "mockDeliveries"] as const) {
+    for (const table of ["customers", "webhookEvents", "webhookEventPayloads", "mockDeliveries"] as const) {
       const rows = await ctx.db.query(table).take(500)
       for (const row of rows) await ctx.db.delete(row._id)
       if (rows.length === 500) hasMore = true
@@ -161,14 +169,25 @@ export const clearDemoData = internalMutation({
 export const recentEvents = query({
   args: { limit: v.optional(v.number()) },
   handler: async (ctx, { limit = 12 }) => {
-    return await ctx.db.query("webhookEvents").withIndex("by_received_at").order("desc").take(Math.min(limit, 50))
+    const events = await ctx.db.query("webhookEvents").withIndex("by_received_at").order("desc").take(Math.max(0, Math.min(Math.floor(limit), 50)))
+    return events.map(({ payload: _payload, ...event }) => event)
+  },
+})
+
+export const eventPayload = query({
+  args: { eventId: v.id("webhookEvents") },
+  handler: async (ctx, { eventId }) => {
+    const stored = await ctx.db.query("webhookEventPayloads").withIndex("by_event_id", (q) => q.eq("eventId", eventId)).unique()
+    if (stored) return stored.payload
+
+    // Payloads from before the metadata split still live on the event document.
+    return (await ctx.db.get(eventId))?.payload
   },
 })
 
 export const customers = query({
   args: { limit: v.optional(v.number()) },
   handler: async (ctx, { limit = 100 }) => {
-    const customers = await ctx.db.query("customers").collect()
-    return customers.sort((a, b) => b.updatedAt - a.updatedAt).slice(0, Math.min(limit, 250))
+    return await ctx.db.query("customers").withIndex("by_updated_at").order("desc").take(Math.max(0, Math.min(Math.floor(limit), 250)))
   },
 })

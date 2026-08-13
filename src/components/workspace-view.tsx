@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useQuery } from "convex/react";
 import { Activity, Braces, CheckCircle2, Database, GitMerge } from "lucide-react";
 import {
   Area,
@@ -10,13 +11,15 @@ import {
   YAxis,
 } from "recharts";
 import type { EditableDashboardData } from "../../shared/dashboard";
+import { api } from "../../convex/_generated/api";
+import type { Id } from "../../convex/_generated/dataModel";
 import { Badge } from "./ui/badge";
 import { cn } from "../lib/utils";
 
 export type View = "overview" | "kpis" | "sources";
 
 type WebhookEvent = {
-  _id: string;
+  _id: Id<"webhookEvents">;
   providerEventId: string;
   source: "stripe" | "ghl" | "admin";
   type: string;
@@ -24,8 +27,17 @@ type WebhookEvent = {
   receivedAt: number;
   processedAt?: number;
   error?: string;
-  payload: unknown;
 };
+
+function EventPayload({ eventId }: { eventId: Id<"webhookEvents"> }) {
+  const payload = useQuery(api.dashboard.eventPayload, { eventId });
+
+  return (
+    <pre className="fine-scrollbar mt-3 overflow-x-auto rounded-lg bg-[#142737] p-3 text-[10px] leading-5 text-[#cbd6dd]">
+      {payload === undefined ? "Loading payload..." : JSON.stringify(payload, null, 2)}
+    </pre>
+  );
+}
 
 type MetricKey = "conversion" | "mrr" | "churn";
 
@@ -329,9 +341,7 @@ export function WorkspaceView({
                   </span>
                 </div>
                 {expandedEvent === event._id && (
-                  <pre className="fine-scrollbar mt-3 overflow-x-auto rounded-lg bg-[#142737] p-3 text-[10px] leading-5 text-[#cbd6dd]">
-                    {JSON.stringify(event.payload, null, 2)}
-                  </pre>
+                  <EventPayload eventId={event._id} />
                 )}
               </button>
             ))}

@@ -47,7 +47,7 @@ export function WebhookLab({
   const [busy, setBusy] = useState(false);
   const status = useQuery(
     api.mockWebhooks.status,
-    connectedPasscode ? { passcode: connectedPasscode } : "skip",
+    open && connectedPasscode ? { passcode: connectedPasscode } : "skip",
   ) as Status | undefined;
   const emit = useAction(api.mockWebhooks.emit);
   const emitScenario = useAction(api.mockWebhooks.emitScenario);
@@ -143,7 +143,7 @@ export function WebhookLab({
               <div>
                 <h3 className="text-sm font-bold">Scheduled stream</h3>
                 <p className="text-[10px] text-[#858c91]">
-                  Runs durable scenarios with the Convex scheduler
+                  Runs durable scenarios for up to 15 minutes
                 </p>
               </div>
               <span

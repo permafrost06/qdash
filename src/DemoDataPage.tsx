@@ -12,7 +12,10 @@ export default function DemoDataPage() {
   const [labOpen, setLabOpen] = useState(false);
   const dashboard = useQuery(api.dashboard.get);
   const recentEvents =
-    useQuery(api.dashboard.recentEvents, { limit: 20 }) ?? [];
+    useQuery(
+      api.dashboard.recentEvents,
+      labOpen ? { limit: 20 } : "skip",
+    ) ?? [];
   const seedDashboard = useMutation(api.dashboard.seed);
   const saveDashboard = useMutation(api.dashboard.save);
   const resetDashboard = useMutation(api.dashboard.reset);

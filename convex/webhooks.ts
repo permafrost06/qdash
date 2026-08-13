@@ -10,7 +10,14 @@ export const ingest = internalMutation({
     if (existing) return { duplicate: true }
 
     const receivedAt = Date.now()
-    const eventId = await ctx.db.insert("webhookEvents", { ...event, status: "processed", receivedAt })
+    const eventId = await ctx.db.insert("webhookEvents", {
+      providerEventId: event.providerEventId,
+      source: event.source,
+      type: event.type,
+      status: "processed",
+      receivedAt,
+    })
+    await ctx.db.insert("webhookEventPayloads", { eventId, payload: event.payload })
     const source = await ctx.db.query("dataSources").withIndex("by_key", (q) => q.eq("key", event.source)).unique()
     if (!source) {
       await ctx.db.patch(eventId, { status: "rejected", error: "Dashboard has not been seeded" })

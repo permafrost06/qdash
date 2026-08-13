@@ -18,6 +18,7 @@ const eventTypes: Record<EventKind, { source: Source; type: string }> = {
 }
 const channels = ["self-serve", "sales-demo", "partners", "organic"]
 const prices = [149, 299, 599]
+const streamLifetimeMs = 15 * 60 * 1000
 
 function authorize(passcode: string) {
   const expected = process.env.MOCK_CONTROL_PASSCODE
@@ -126,7 +127,14 @@ export const startStream = mutation({
     authorize(passcode)
     const current = await ctx.db.query("mockStream").withIndex("by_key", (q) => q.eq("key", "primary")).unique()
     const generation = Date.now()
-    const stream = { key: "primary", running: true, scenario, intervalMs: Math.max(3000, Math.min(60_000, intervalMs)), generation }
+    const stream = {
+      key: "primary",
+      running: true,
+      scenario,
+      intervalMs: Math.max(3000, Math.min(60_000, intervalMs)),
+      generation,
+      expiresAt: generation + streamLifetimeMs,
+    }
     if (current) await ctx.db.replace(current._id, stream)
     else await ctx.db.insert("mockStream", stream)
     await ctx.scheduler.runAfter(0, internal.mockWebhooks.runScheduled, { generation })
@@ -148,7 +156,8 @@ export const status = query({
     authorize(passcode)
     const stream = await ctx.db.query("mockStream").withIndex("by_key", (q) => q.eq("key", "primary")).unique()
     const deliveries = await ctx.db.query("mockDeliveries").withIndex("by_created_at").order("desc").take(20)
-    return { running: stream?.running ?? false, intervalMs: stream?.intervalMs ?? 5000, scenario: stream?.scenario ?? "growth", deliveries }
+    const running = Boolean(stream?.running && stream.expiresAt && stream.expiresAt > Date.now())
+    return { running, intervalMs: stream?.intervalMs ?? 5000, scenario: stream?.scenario ?? "growth", deliveries }
   },
 })
 
@@ -170,11 +179,25 @@ export const markRun = internalMutation({
   },
 })
 
+export const stopExpiredStream = internalMutation({
+  args: { generation: v.number() },
+  handler: async (ctx, { generation }) => {
+    const stream = await ctx.db.query("mockStream").withIndex("by_key", (q) => q.eq("key", "primary")).unique()
+    if (stream?.running && stream.generation === generation) {
+      await ctx.db.patch(stream._id, { running: false })
+    }
+  },
+})
+
 export const runScheduled = internalAction({
   args: { generation: v.number() },
   handler: async (ctx, { generation }) => {
     const stream = await ctx.runQuery(internal.mockWebhooks.getStream, {})
     if (!stream?.running || stream.generation !== generation) return
+    if (!stream.expiresAt || stream.expiresAt <= Date.now()) {
+      await ctx.runMutation(internal.mockWebhooks.stopExpiredStream, { generation })
+      return
+    }
     await runScenario(ctx, stream.scenario)
     await ctx.runMutation(internal.mockWebhooks.markRun, { generation })
     const current = await ctx.runQuery(internal.mockWebhooks.getStream, {})

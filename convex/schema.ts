@@ -49,17 +49,21 @@ export default defineSchema({
     state: v.union(v.literal("lead"), v.literal("trial"), v.literal("activated"), v.literal("paid"), v.literal("churned")),
     mrr: v.number(),
     updatedAt: v.number(),
-  }).index("by_external_id", ["externalId"]),
+  }).index("by_external_id", ["externalId"]).index("by_updated_at", ["updatedAt"]),
   webhookEvents: defineTable({
     providerEventId: v.string(),
     source: v.union(v.literal("stripe"), v.literal("ghl"), v.literal("admin")),
     type: v.string(),
-    payload: v.any(),
+    payload: v.optional(v.any()),
     status: v.union(v.literal("processed"), v.literal("duplicate"), v.literal("rejected")),
     receivedAt: v.number(),
     processedAt: v.optional(v.number()),
     error: v.optional(v.string()),
   }).index("by_provider_event_id", ["providerEventId"]).index("by_received_at", ["receivedAt"]),
+  webhookEventPayloads: defineTable({
+    eventId: v.id("webhookEvents"),
+    payload: v.any(),
+  }).index("by_event_id", ["eventId"]),
   mockDeliveries: defineTable({
     providerEventId: v.string(),
     source: v.union(v.literal("stripe"), v.literal("ghl"), v.literal("admin")),
@@ -77,6 +81,7 @@ export default defineSchema({
     scenario: v.union(v.literal("growth"), v.literal("lifecycle"), v.literal("churn-risk")),
     intervalMs: v.number(),
     generation: v.number(),
+    expiresAt: v.optional(v.number()),
     lastRunAt: v.optional(v.number()),
   }).index("by_key", ["key"]),
 })

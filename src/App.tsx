@@ -199,7 +199,11 @@ export default function App() {
   const [activeView, setActiveView] = useState<View>("overview");
   const liveDashboard = useQuery(api.dashboard.get);
   const dashboard = liveDashboard === null ? undefined : liveDashboard;
-  const recentEvents = useQuery(api.dashboard.recentEvents, { limit: 30 }) ?? [];
+  const recentEvents =
+    useQuery(
+      api.dashboard.recentEvents,
+      activeView === "sources" ? { limit: 30 } : "skip",
+    ) ?? [];
 
   if (dashboard === undefined) {
     return (
@@ -458,9 +462,6 @@ export default function App() {
             />
           )}
 
-          <footer className="flex justify-end px-1 py-5 text-[9px] text-[#989da0]">
-            <span>{recentEvents.length} recent webhook events</span>
-          </footer>
         </div>
       </main>
     </div>
