@@ -90,10 +90,10 @@ export const defaultDashboardData: EditableDashboardData = {
 }
 
 export const defaultAccounts = [
-  { externalId: "acct_atlanta_01", email: "maria@peachstatehomes.test", channelKey: "self-serve", state: "paid" as const, mrr: 299 },
-  { externalId: "acct_tampa_02", email: "james@suncoastbuyers.test", channelKey: "sales-demo", state: "activated" as const, mrr: 0 },
-  { externalId: "acct_dallas_03", email: "kevin@lonestarinvest.test", channelKey: "partners", state: "trial" as const, mrr: 0 },
-  { externalId: "acct_phoenix_04", email: "sarah@desertdoor.test", channelKey: "organic", state: "lead" as const, mrr: 0 },
-  { externalId: "acct_charlotte_05", email: "operations@queencityrei.test", channelKey: "sales-demo", state: "paid" as const, mrr: 599 },
-  { externalId: "acct_columbus_06", email: "mike@buckeyehomeoffers.test", channelKey: "self-serve", state: "churned" as const, mrr: 0 },
+  { externalId: "acct_atlanta_01", unifiedId: "qd_cus_01J9ATL7K4", stripeId: "cus_R5pATL8vLm", ghlId: "ghl_c_8x2at91", adminId: "usr_10482", name: "Maria Chen", company: "Peach State Homes", plan: "Pro", email: "maria@peachstatehomes.test", channelKey: "self-serve", state: "paid" as const, mrr: 299 },
+  { externalId: "acct_tampa_02", unifiedId: "qd_cus_01J9TMP2Q8", stripeId: "cus_R5pTMP2aKq", ghlId: "ghl_c_3pt70de", adminId: "usr_10519", name: "James Wilson", company: "Suncoast Buyers", plan: "Pro", email: "james@suncoastbuyers.test", channelKey: "sales-demo", state: "activated" as const, mrr: 0 },
+  { externalId: "acct_dallas_03", unifiedId: "qd_cus_01J9DAL8N2", ghlId: "ghl_c_9dk41qs", adminId: "usr_10607", name: "Kevin Brooks", company: "Lone Star Invest", plan: "Trial", email: "kevin@lonestarinvest.test", channelKey: "partners", state: "trial" as const, mrr: 0 },
+  { externalId: "acct_phoenix_04", unifiedId: "qd_cus_01J9PHX3M6", ghlId: "ghl_c_7vb22mn", name: "Sarah Patel", company: "Desert Door", email: "sarah@desertdoor.test", channelKey: "organic", state: "lead" as const, mrr: 0 },
+  { externalId: "acct_charlotte_05", unifiedId: "qd_cus_01J9CLT5H1", stripeId: "cus_R5pCLT7cJz", ghlId: "ghl_c_2mw65jk", adminId: "usr_10731", name: "Olivia Reed", company: "Queen City REI", plan: "Scale", email: "operations@queencityrei.test", channelKey: "sales-demo", state: "paid" as const, mrr: 599 },
+  { externalId: "acct_columbus_06", unifiedId: "qd_cus_01J9CMH6T9", stripeId: "cus_R5pCMH9eVx", ghlId: "ghl_c_5rc14tw", adminId: "usr_10804", name: "Mike Turner", company: "Buckeye Home Offers", plan: "Basic", email: "mike@buckeyehomeoffers.test", channelKey: "self-serve", state: "churned" as const, mrr: 0 },
 ]

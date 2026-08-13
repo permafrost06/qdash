@@ -12,6 +12,7 @@ export const ingest = internalMutation({
     const receivedAt = Date.now()
     const eventId = await ctx.db.insert("webhookEvents", {
       providerEventId: event.providerEventId,
+      customerId: String(event.payload.customerId ?? event.payload.id ?? event.providerEventId),
       source: event.source,
       type: event.type,
       status: "processed",
@@ -30,7 +31,25 @@ export const ingest = internalMutation({
     const month = await ctx.db.query("monthlyMetrics").withIndex("by_key", (q) => q.eq("key", monthKey)).unique()
     const channel = await ctx.db.query("channelMetrics").withIndex("by_key", (q) => q.eq("key", channelKey)).unique()
     const config = await ctx.db.query("dashboardConfig").withIndex("by_key", (q) => q.eq("key", "primary")).unique()
-    const customer = await ctx.db.query("customers").withIndex("by_external_id", (q) => q.eq("externalId", customerId)).unique()
+    const sourceId = String(
+      event.source === "stripe"
+        ? event.payload.stripeCustomerId ?? customerId
+        : event.source === "ghl"
+          ? event.payload.ghlContactId ?? customerId
+          : event.payload.adminId ?? customerId,
+    )
+    const unifiedId = event.payload.unifiedCustomerId ? String(event.payload.unifiedCustomerId) : undefined
+    const customer =
+      (unifiedId ? await ctx.db.query("customers").withIndex("by_unified_id", (q) => q.eq("unifiedId", unifiedId)).unique() : null) ??
+      (event.source === "stripe"
+        ? await ctx.db.query("customers").withIndex("by_stripe_id", (q) => q.eq("stripeId", sourceId)).unique()
+        : event.source === "ghl"
+          ? await ctx.db.query("customers").withIndex("by_ghl_id", (q) => q.eq("ghlId", sourceId)).unique()
+          : await ctx.db.query("customers").withIndex("by_admin_id", (q) => q.eq("adminId", sourceId)).unique()) ??
+      await ctx.db.query("customers").withIndex("by_external_id", (q) => q.eq("externalId", customerId)).unique()
+    if (customer && customer.externalId !== customerId) {
+      await ctx.db.patch(eventId, { customerId: customer.externalId })
+    }
 
     if (!month || !channel || !config) {
       await ctx.db.patch(eventId, { status: "rejected", error: "Unknown month or channel" })
@@ -38,7 +57,8 @@ export const ingest = internalMutation({
     }
 
     const setCustomer = async (state: "lead" | "trial" | "activated" | "paid" | "churned", mrr = customer?.mrr ?? 0) => {
-      const value = { externalId: customerId, email: event.payload.email ? String(event.payload.email) : customer?.email, channelKey, state, mrr, updatedAt: receivedAt }
+      const mappedId = event.source === "stripe" ? { stripeId: sourceId } : event.source === "ghl" ? { ghlId: sourceId } : { adminId: sourceId }
+      const value = { externalId: customer?.externalId ?? customerId, unifiedId: customer?.unifiedId ?? unifiedId ?? `qd_${customerId}`, ...mappedId, email: event.payload.email ? String(event.payload.email) : customer?.email, channelKey, state, mrr, updatedAt: receivedAt }
       if (customer) await ctx.db.patch(customer._id, value)
       else await ctx.db.insert("customers", value)
     }

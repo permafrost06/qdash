@@ -9,6 +9,7 @@ import {
   Gauge,
   LayoutDashboard,
   Menu,
+  ScanSearch,
   X,
 } from "lucide-react";
 import { useState } from "react";
@@ -23,17 +24,20 @@ import {
 } from "recharts";
 import { api } from "../convex/_generated/api";
 import { WorkspaceView, type View } from "./components/workspace-view";
+import { CustomerInspector } from "./components/customer-inspector";
 import { Button } from "./components/ui/button";
 import { cn } from "./lib/utils";
 
 const navItems = [
   { id: "overview" as const, name: "Dashboard", icon: LayoutDashboard },
+  { id: "customers" as const, name: "Customers", icon: ScanSearch },
   { id: "kpis" as const, name: "KPI Explorer", icon: Gauge },
   { id: "sources" as const, name: "Data sources", icon: Database },
 ];
 
 const viewTitles: Record<View, string> = {
   overview: "Dashboard",
+  customers: "Customers",
   kpis: "KPI Explorer",
   sources: "Data sources",
 };
@@ -454,6 +458,8 @@ export default function App() {
                 </div>
               </section>
             </>
+          ) : activeView === "customers" ? (
+            <CustomerInspector />
           ) : (
             <WorkspaceView
               view={activeView}

@@ -58,31 +58,42 @@ async function writeDashboard(ctx: any, data: typeof defaultDashboardData) {
 }
 
 async function seedAccounts(ctx: any) {
-  const existing = await ctx.db.query("customers").first()
-  if (existing) return
   const now = Date.now()
   for (const [index, account] of defaultAccounts.entries()) {
-    await ctx.db.insert("customers", { ...account, updatedAt: now - index * 3_600_000 })
+    const existing = await ctx.db.query("customers").withIndex("by_external_id", (q: any) => q.eq("externalId", account.externalId)).unique()
+    if (existing) await ctx.db.patch(existing._id, account)
+    else await ctx.db.insert("customers", { ...account, updatedAt: now - index * 3_600_000 })
   }
 }
 
 async function seedDemoEvents(ctx: any) {
-  const existing = await ctx.db.query("webhookEvents").first()
-  if (existing) return
-
   const now = Date.now()
   const events = [
-    { providerEventId: "evt_demo_stripe_02", source: "stripe" as const, type: "invoice.payment_succeeded", payload: { customerId: "acct_atlanta_01", amount: 299, currency: "usd", normalizedState: "paid" }, receivedAt: now - 42_000 },
+    { providerEventId: "evt_demo_stripe_02", source: "stripe" as const, type: "invoice.payment_succeeded", payload: { customerId: "acct_atlanta_01", stripeCustomerId: "cus_R5pATL8vLm", amount: 299, currency: "usd", normalizedState: "paid" }, receivedAt: now - 42_000 },
     { providerEventId: "evt_demo_admin_02", source: "admin" as const, type: "customer.activated", payload: { customerId: "acct_tampa_02", activationEvent: "campaign.launched", normalizedState: "activated" }, receivedAt: now - 96_000 },
     { providerEventId: "evt_demo_ghl_02", source: "ghl" as const, type: "opportunity.status_changed", payload: { customerId: "acct_dallas_03", pipelineStage: "Trial booked", channelKey: "partners" }, receivedAt: now - 154_000 },
     { providerEventId: "evt_demo_stripe_01", source: "stripe" as const, type: "customer.subscription.created", payload: { customerId: "acct_charlotte_05", plan: "pro", mrr: 599 }, receivedAt: now - 238_000 },
     { providerEventId: "evt_demo_admin_01", source: "admin" as const, type: "trial.started", payload: { customerId: "acct_dallas_03", plan: "trial", channelKey: "partners" }, receivedAt: now - 312_000 },
     { providerEventId: "evt_demo_ghl_01", source: "ghl" as const, type: "contact.created", payload: { customerId: "acct_phoenix_04", channelKey: "organic", attribution: "content" }, receivedAt: now - 421_000 },
+    { providerEventId: "evt_demo_atlanta_payment", source: "stripe" as const, type: "invoice.payment_succeeded", payload: { customerId: "acct_atlanta_01", stripeCustomerId: "cus_R5pATL8vLm", amount: 299, currency: "usd", normalizedState: "paid" }, receivedAt: now - 2 * 86_400_000 },
+    { providerEventId: "evt_demo_atlanta_subscription", source: "stripe" as const, type: "customer.subscription.created", payload: { customerId: "acct_atlanta_01", stripeCustomerId: "cus_R5pATL8vLm", plan: "Pro", mrr: 299, normalizedState: "subscription" }, receivedAt: now - 4 * 86_400_000 },
+    { providerEventId: "evt_demo_atlanta_activation", source: "admin" as const, type: "customer.activated", payload: { customerId: "acct_atlanta_01", adminId: "usr_10482", activationEvent: "seller_list_imported", normalizedState: "activated" }, receivedAt: now - 6 * 86_400_000 },
+    { providerEventId: "evt_demo_atlanta_trial", source: "admin" as const, type: "trial.started", payload: { customerId: "acct_atlanta_01", adminId: "usr_10482", plan: "Pro trial", normalizedState: "trial" }, receivedAt: now - 8 * 86_400_000 },
+    { providerEventId: "evt_demo_atlanta_lead", source: "ghl" as const, type: "contact.created", payload: { customerId: "acct_atlanta_01", ghlContactId: "ghl_c_8x2at91", attribution: "Google paid search", normalizedState: "lead" }, receivedAt: now - 11 * 86_400_000 },
+    { providerEventId: "evt_demo_columbus_cancel", source: "stripe" as const, type: "customer.subscription.deleted", payload: { customerId: "acct_columbus_06", stripeCustomerId: "cus_R5pCMH9eVx", mrr: 149, cancellationReason: "Too expensive", normalizedState: "churned" }, receivedAt: now - 2 * 86_400_000 },
+    { providerEventId: "evt_demo_columbus_paid", source: "stripe" as const, type: "invoice.payment_succeeded", payload: { customerId: "acct_columbus_06", stripeCustomerId: "cus_R5pCMH9eVx", amount: 149, normalizedState: "paid" }, receivedAt: now - 32 * 86_400_000 },
+    { providerEventId: "evt_demo_columbus_trial", source: "admin" as const, type: "trial.started", payload: { customerId: "acct_columbus_06", adminId: "usr_10804", normalizedState: "trial" }, receivedAt: now - 40 * 86_400_000 },
   ]
 
   for (const event of events) {
+    const existing = await ctx.db.query("webhookEvents").withIndex("by_provider_event_id", (q: any) => q.eq("providerEventId", event.providerEventId)).unique()
+    if (existing) {
+      if (!existing.customerId) await ctx.db.patch(existing._id, { customerId: String(event.payload.customerId) })
+      continue
+    }
     const eventId = await ctx.db.insert("webhookEvents", {
       providerEventId: event.providerEventId,
+      customerId: String(event.payload.customerId),
       source: event.source,
       type: event.type,
       status: "processed",
@@ -189,5 +200,45 @@ export const customers = query({
   args: { limit: v.optional(v.number()) },
   handler: async (ctx, { limit = 100 }) => {
     return await ctx.db.query("customers").withIndex("by_updated_at").order("desc").take(Math.max(0, Math.min(Math.floor(limit), 250)))
+  },
+})
+
+export const customerDetail = query({
+  args: { customerId: v.id("customers") },
+  handler: async (ctx, { customerId }) => {
+    const customer = await ctx.db.get(customerId)
+    if (!customer) return null
+
+    const ids = new Set([
+      customer.externalId,
+      customer.unifiedId,
+      customer.stripeId,
+      customer.ghlId,
+      customer.adminId,
+    ].filter((id): id is string => Boolean(id)))
+    let events = await ctx.db.query("webhookEvents").withIndex("by_customer_id_received_at", (q) => q.eq("customerId", customer.externalId)).order("desc").take(100)
+    if (events.length === 0) {
+      // Events written before customer indexing are still discoverable during migration.
+      events = await ctx.db.query("webhookEvents").withIndex("by_received_at").order("desc").take(250)
+    }
+    const timeline = []
+
+    for (const event of events) {
+      const stored = await ctx.db.query("webhookEventPayloads").withIndex("by_event_id", (q) => q.eq("eventId", event._id)).unique()
+      const payload = stored?.payload as Record<string, unknown> | undefined
+      if (!payload) continue
+      const eventIds = [payload.customerId, payload.unifiedCustomerId, payload.stripeCustomerId, payload.ghlContactId, payload.adminId]
+      if (!eventIds.some((id) => typeof id === "string" && ids.has(id))) continue
+      timeline.push({
+        _id: event._id,
+        source: event.source,
+        type: event.type,
+        status: event.status,
+        receivedAt: event.receivedAt,
+        payload,
+      })
+    }
+
+    return { customer, timeline }
   },
 })
