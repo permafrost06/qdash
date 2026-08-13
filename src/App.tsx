@@ -21,7 +21,6 @@ import {
   LayoutDashboard,
   Link2,
   Menu,
-  MoreHorizontal,
   Radio,
   MousePointer2,
   Search,
@@ -52,17 +51,28 @@ import { Badge } from "./components/ui/badge"
 import { Button } from "./components/ui/button"
 import { DataEditor } from "./components/data-editor"
 import { WebhookLab } from "./components/webhook-lab"
+import { WorkspaceView, type View } from "./components/workspace-view"
 import { cn } from "./lib/utils"
 import { api } from "../convex/_generated/api"
 import type { EditableDashboardData } from "../shared/dashboard"
 
 const navItems = [
-  { name: "Overview", icon: LayoutDashboard },
-  { name: "KPI Explorer", icon: Gauge },
-  { name: "Customers", icon: Users },
-  { name: "Revenue", icon: BarChart3 },
-  { name: "Journeys", icon: Workflow },
+  { id: "overview" as const, name: "Overview", icon: LayoutDashboard },
+  { id: "kpis" as const, name: "KPI Explorer", icon: Gauge },
+  { id: "customers" as const, name: "Customers", icon: Users },
+  { id: "revenue" as const, name: "Revenue", icon: BarChart3 },
+  { id: "journeys" as const, name: "Journeys", icon: Workflow },
 ]
+
+const viewTitles: Record<View, string> = {
+  overview: "Executive overview",
+  kpis: "KPI Explorer",
+  customers: "Customers",
+  revenue: "Revenue",
+  journeys: "Journeys",
+  sources: "Data sources",
+  events: "Event stream",
+}
 
 type Range = "6 months" | "12 months"
 
@@ -93,9 +103,8 @@ function MetricCard({
 }) {
   return (
     <div className={cn("enter-up min-w-0 rounded-xl border border-[#deded8] bg-white p-4 shadow-[0_1px_2px_rgba(20,32,44,.04)]", delay)}>
-      <div className="mb-3 flex items-center justify-between">
+      <div className="mb-3">
         <span className="text-[12px] font-semibold tracking-[0.02em] text-[#717980]">{label}</span>
-        <MoreHorizontal className="size-4 text-[#9aa0a4]" />
       </div>
       <div className="flex items-end justify-between gap-2">
         <div>
@@ -110,7 +119,11 @@ function MetricCard({
   )
 }
 
-function Sidebar({ open, onClose, pipelineHealth }: { open: boolean; onClose: () => void; pipelineHealth: number }) {
+function Sidebar({ open, onClose, pipelineHealth, activeView, onNavigate, onOpenSettings }: { open: boolean; onClose: () => void; pipelineHealth: number; activeView: View; onNavigate: (view: View) => void; onOpenSettings: () => void }) {
+  const navigate = (view: View) => {
+    onNavigate(view)
+    onClose()
+  }
   return (
     <>
       {open && <button aria-label="Close navigation" className="fixed inset-0 z-40 bg-[#0d1924]/40 backdrop-blur-sm lg:hidden" onClick={onClose} />}
@@ -125,18 +138,17 @@ function Sidebar({ open, onClose, pipelineHealth }: { open: boolean; onClose: ()
         <div className="flex-1 px-3 py-5">
           <div className="mb-2 px-3 text-[9px] font-bold uppercase tracking-[.18em] text-white/30">Workspace</div>
           <nav className="space-y-1">
-            {navItems.map((item, index) => (
-              <button key={item.name} onClick={onClose} className={cn("group flex h-10 w-full items-center gap-3 rounded-lg px-3 text-[13px] font-medium transition-colors", index === 0 ? "bg-white/[.09] text-white" : "text-white/55 hover:bg-white/[.05] hover:text-white/90")}>
-                <item.icon className={cn("size-[17px]", index === 0 ? "text-[#ff795b]" : "text-white/38 group-hover:text-white/70")} />
+            {navItems.map((item) => (
+              <button key={item.name} onClick={() => navigate(item.id)} className={cn("group flex h-10 w-full items-center gap-3 rounded-lg px-3 text-[13px] font-medium transition-colors", activeView === item.id ? "bg-white/[.09] text-white" : "text-white/55 hover:bg-white/[.05] hover:text-white/90")}>
+                <item.icon className={cn("size-[17px]", activeView === item.id ? "text-[#ff795b]" : "text-white/38 group-hover:text-white/70")} />
                 {item.name}
-                {item.name === "KPI Explorer" && <Badge className="ml-auto border-white/10 bg-white/5 px-1.5 text-[8px] text-white/50">BETA</Badge>}
               </button>
             ))}
           </nav>
           <div className="mb-2 mt-7 px-3 text-[9px] font-bold uppercase tracking-[.18em] text-white/30">Data</div>
           <nav className="space-y-1">
-            <button className="flex h-10 w-full items-center gap-3 rounded-lg px-3 text-[13px] font-medium text-white/55 hover:bg-white/[.05]"><Database className="size-[17px] text-white/38" />Data sources<span className="ml-auto size-1.5 rounded-full bg-[#4dc386] shadow-[0_0_7px_#4dc386]" /></button>
-            <button className="flex h-10 w-full items-center gap-3 rounded-lg px-3 text-[13px] font-medium text-white/55 hover:bg-white/[.05]"><Activity className="size-[17px] text-white/38" />Event stream</button>
+            <button onClick={() => navigate("sources")} className={cn("flex h-10 w-full items-center gap-3 rounded-lg px-3 text-[13px] font-medium hover:bg-white/[.05]", activeView === "sources" ? "bg-white/[.09] text-white" : "text-white/55")}><Database className={cn("size-[17px]", activeView === "sources" ? "text-[#ff795b]" : "text-white/38")} />Data sources<span className="ml-auto size-1.5 rounded-full bg-[#4dc386] shadow-[0_0_7px_#4dc386]" /></button>
+            <button onClick={() => navigate("events")} className={cn("flex h-10 w-full items-center gap-3 rounded-lg px-3 text-[13px] font-medium hover:bg-white/[.05]", activeView === "events" ? "bg-white/[.09] text-white" : "text-white/55")}><Activity className={cn("size-[17px]", activeView === "events" ? "text-[#ff795b]" : "text-white/38")} />Event stream</button>
           </nav>
         </div>
         <div className="mx-3 mb-3 rounded-xl border border-white/[.08] bg-white/[.04] p-3">
@@ -144,11 +156,11 @@ function Sidebar({ open, onClose, pipelineHealth }: { open: boolean; onClose: ()
           <div className="mb-2 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-[#4dc386]" style={{ width: `${pipelineHealth}%` }} /></div>
           <div className="flex justify-between text-[9px] text-white/35"><span>All systems operational</span><span>{pipelineHealth.toFixed(1)}%</span></div>
         </div>
-        <div className="flex h-[66px] items-center gap-3 border-t border-white/8 px-4">
+        <button onClick={onOpenSettings} className="flex h-[66px] w-full items-center gap-3 border-t border-white/8 px-4 text-left hover:bg-white/[.04]">
           <div className="grid size-8 place-items-center rounded-full bg-[#d8b38b] text-xs font-bold text-[#442c20]">AK</div>
           <div className="min-w-0 flex-1"><div className="truncate text-[12px] font-semibold">Alex Kim</div><div className="text-[10px] text-white/38">Data operations</div></div>
           <Settings className="size-4 text-white/30" />
-        </div>
+        </button>
       </aside>
     </>
   )
@@ -167,11 +179,14 @@ function ChartTooltip({ active, payload, label }: { active?: boolean; payload?: 
 function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [range, setRange] = useState<Range>("6 months")
-  const [live, setLive] = useState(true)
+  const [activeView, setActiveView] = useState<View>("overview")
+  const [segment, setSegment] = useState("all")
+  const [notificationsRead, setNotificationsRead] = useState(false)
   const [editorOpen, setEditorOpen] = useState(false)
   const [labOpen, setLabOpen] = useState(false)
   const dashboard = useQuery(api.dashboard.get)
-  const recentEvents = useQuery(api.dashboard.recentEvents, { limit: 20 }) ?? []
+  const recentEvents = useQuery(api.dashboard.recentEvents, { limit: 50 }) ?? []
+  const customers = useQuery(api.dashboard.customers, { limit: 200 }) ?? []
   const seedDashboard = useMutation(api.dashboard.seed)
   const saveDashboard = useMutation(api.dashboard.save)
   const resetDashboard = useMutation(api.dashboard.reset)
@@ -187,54 +202,70 @@ function App() {
   const months = range === "6 months" ? dashboard.months.slice(-6) : dashboard.months
   const latest = dashboard.months.at(-1)!
   const prior = dashboard.months.at(-2) ?? latest
-  const currentConversion = latest.trials ? (latest.paid / latest.trials) * 100 : 0
+  const selectedChannel = dashboard.channels.find((channel) => channel.key === segment)
+  const visibleMrr = selectedChannel?.mrr ?? latest.mrr
+  const visiblePriorMrr = selectedChannel?.priorMrr ?? prior.mrr
+  const visibleTrials = selectedChannel?.trials ?? latest.trials
+  const visiblePaid = selectedChannel?.paid ?? latest.paid
+  const visibleLeads = selectedChannel?.leads ?? latest.leads
+  const currentConversion = visibleTrials ? (visiblePaid / visibleTrials) * 100 : 0
   const priorConversion = prior.trials ? (prior.paid / prior.trials) * 100 : 0
   const conversionDelta = currentConversion - priorConversion
   const activeDelta = percentChange(dashboard.config.activeCustomers, dashboard.config.priorActiveCustomers)
   const churnRate = dashboard.config.activeCustomers ? (latest.churned / dashboard.config.activeCustomers) * 100 : 0
   const chartData = months.map((month) => ({ month: month.label, rate: Number(((month.paid / Math.max(month.trials, 1)) * 100).toFixed(1)), target: dashboard.config.conversionTarget, trials: month.trials }))
   const funnelData = [
-    { name: "New leads", value: latest.leads, color: "#19364c" },
-    { name: "Trials started", value: latest.trials, color: "#2f6075" },
-    { name: "Activated", value: latest.activated, color: "#e59b5e" },
-    { name: "Paid", value: latest.paid, color: "#fa6f4e" },
+    { name: "New leads", value: visibleLeads, color: "#19364c" },
+    { name: "Trials started", value: visibleTrials, color: "#2f6075" },
+    { name: "Activated", value: selectedChannel ? Math.round(visibleTrials * latest.activated / Math.max(latest.trials, 1)) : latest.activated, color: "#e59b5e" },
+    { name: "Paid", value: visiblePaid, color: "#fa6f4e" },
   ]
   const channelMrr = dashboard.channels.reduce((sum, channel) => sum + channel.mrr, 0)
   const revenueData = dashboard.channels.map((channel) => ({ name: channel.name.replace(" search", "").replace("Partner ", ""), value: channelMrr ? (channel.mrr / channelMrr) * 100 : 0, fill: channel.color }))
   const totalTrials = months.reduce((sum, month) => sum + month.trials, 0)
   const totalNewMrr = Math.max(0, latest.mrr - prior.mrr)
+  const notifications = [
+    ...recentEvents.filter((event) => event.status === "rejected").slice(0, 3).map((event) => ({ id: event._id, title: "Webhook rejected", detail: `${event.source} · ${event.type}`, tone: "error" })),
+    ...dashboard.sources.filter((source) => source.status !== "healthy").map((source) => ({ id: source.key, title: `${source.name} is ${source.status}`, detail: `Last event ${elapsed(source.lastEventAt)}`, tone: "warning" })),
+    { id: "conversion", title: conversionDelta >= 0 ? "Conversion is improving" : "Conversion needs attention", detail: `${Math.abs(conversionDelta).toFixed(1)}pp ${conversionDelta >= 0 ? "above" : "below"} last month`, tone: conversionDelta >= 0 ? "success" : "warning" },
+  ]
+  const navigate = (view: View) => {
+    setActiveView(view)
+    window.scrollTo({ top: 0, behavior: "smooth" })
+  }
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-[#f2f1ed]">
-      <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} pipelineHealth={dashboard.config.pipelineHealth} />
+      <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} pipelineHealth={dashboard.config.pipelineHealth} activeView={activeView} onNavigate={navigate} onOpenSettings={() => setEditorOpen(true)} />
       <DataEditor open={editorOpen} data={dashboard as EditableDashboardData} onClose={() => setEditorOpen(false)} onSave={async (data, passcode) => { await saveDashboard({ data, passcode }) }} onReset={async (passcode) => { await resetDashboard({ passcode }) }} />
       <WebhookLab open={labOpen} onClose={() => setLabOpen(false)} receivedEvents={recentEvents} />
       <main className="min-h-screen lg:ml-[226px]">
         <header className="sticky top-0 z-30 flex h-[72px] items-center justify-between border-b border-[#dcddd8] bg-[#f7f6f2]/90 px-4 backdrop-blur-xl sm:px-6 xl:px-8">
           <div className="flex items-center gap-3">
             <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setSidebarOpen(true)}><Menu className="size-5" /></Button>
-            <div className="hidden items-center gap-2 text-[12px] text-[#81878c] sm:flex"><span>Dashboards</span><ChevronRight className="size-3" /><span className="font-semibold text-[#263744]">Executive overview</span></div>
-            <div className="text-sm font-bold sm:hidden">Executive overview</div>
+             <div className="hidden items-center gap-2 text-[12px] text-[#81878c] sm:flex"><button onClick={() => navigate("overview")} className="hover:text-[#ef684a]">Workspace</button><ChevronRight className="size-3" /><span className="font-semibold text-[#263744]">{viewTitles[activeView]}</span></div>
+             <div className="text-sm font-bold sm:hidden">{viewTitles[activeView]}</div>
           </div>
           <div className="flex items-center gap-1.5 sm:gap-2">
-            <button onClick={() => setLive(!live)} className="hidden h-8 items-center gap-2 rounded-full border border-[#d8dad5] bg-white px-3 text-[10px] font-bold text-[#5c676f] sm:flex">
-              <span className={cn("size-1.5 rounded-full", live ? "bg-[#37ab72] shadow-[0_0_5px_#37ab72]" : "bg-[#aeb3b1]")} />{live ? "LIVE" : "PAUSED"}
-            </button>
-            <Button variant="ghost" size="icon" className="relative size-9"><Bell className="size-[17px]" /><span className="absolute right-2 top-2 size-1.5 rounded-full border border-[#f7f6f2] bg-[#ff6b4a]" /></Button>
+            <div className="hidden h-8 items-center gap-2 rounded-full border border-[#d8dad5] bg-white px-3 text-[10px] font-bold text-[#5c676f] sm:flex"><span className="size-1.5 rounded-full bg-[#37ab72] shadow-[0_0_5px_#37ab72]" />SYNCED</div>
+            <DropdownMenu.Root onOpenChange={(open) => { if (open) setNotificationsRead(true) }}>
+              <DropdownMenu.Trigger asChild><Button aria-label="Notifications" variant="ghost" size="icon" className="relative size-9"><Bell className="size-[17px]" />{!notificationsRead && <span className="absolute right-2 top-2 size-1.5 rounded-full border border-[#f7f6f2] bg-[#ff6b4a]" />}</Button></DropdownMenu.Trigger>
+              <DropdownMenu.Portal><DropdownMenu.Content align="end" sideOffset={8} className="z-[60] w-[320px] rounded-xl border border-[#dadbd6] bg-white p-2 shadow-2xl"><div className="flex items-center justify-between px-2 py-2"><span className="text-xs font-bold">Notifications</span><Badge>{notifications.length}</Badge></div><div className="space-y-1">{notifications.map((item) => <DropdownMenu.Item key={item.id} onSelect={() => item.id === "conversion" ? navigate("kpis") : navigate("events")} className="flex cursor-pointer gap-3 rounded-lg p-2.5 outline-none hover:bg-[#f5f5f1]"><span className={cn("mt-1 size-2 shrink-0 rounded-full", item.tone === "error" ? "bg-[#dc6046]" : item.tone === "warning" ? "bg-[#dfa054]" : "bg-[#3db477]")} /><div><div className="text-[11px] font-bold">{item.title}</div><div className="mt-0.5 text-[10px] text-[#858c91]">{item.detail}</div></div></DropdownMenu.Item>)}</div></DropdownMenu.Content></DropdownMenu.Portal>
+            </DropdownMenu.Root>
             <div className="mx-1 h-5 w-px bg-[#dadbd6]" />
-            <Button variant="ghost" className="h-9 px-2 sm:px-3"><div className="grid size-6 place-items-center rounded-full bg-[#d9b690] text-[9px] font-bold">AK</div><span className="hidden text-xs sm:inline">Alex Kim</span><ChevronDown className="hidden size-3 sm:block" /></Button>
+            <DropdownMenu.Root><DropdownMenu.Trigger asChild><Button variant="ghost" className="h-9 px-2 sm:px-3"><div className="grid size-6 place-items-center rounded-full bg-[#d9b690] text-[9px] font-bold">AK</div><span className="hidden text-xs sm:inline">Alex Kim</span><ChevronDown className="hidden size-3 sm:block" /></Button></DropdownMenu.Trigger><DropdownMenu.Portal><DropdownMenu.Content align="end" sideOffset={8} className="z-[60] min-w-[190px] rounded-lg border border-[#dadbd6] bg-white p-1.5 shadow-xl"><div className="border-b border-[#eeeeea] px-2 py-2"><div className="text-[11px] font-bold">Alex Kim</div><div className="text-[9px] text-[#8b9296]">Data operations</div></div><DropdownMenu.Item onSelect={() => setEditorOpen(true)} className="mt-1 flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-xs outline-none hover:bg-[#f2f2ee]"><Settings className="size-3.5" />Workspace settings</DropdownMenu.Item><DropdownMenu.Item onSelect={() => navigate("sources")} className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-xs outline-none hover:bg-[#f2f2ee]"><Database className="size-3.5" />Data connections</DropdownMenu.Item></DropdownMenu.Content></DropdownMenu.Portal></DropdownMenu.Root>
           </div>
         </header>
 
         <div className="mx-auto max-w-[1500px] p-4 sm:p-6 xl:px-8 xl:py-7">
-          <section className="enter-up mb-5 flex flex-col justify-between gap-4 md:flex-row md:items-end">
+          {activeView === "overview" ? <><section className="enter-up mb-5 flex flex-col justify-between gap-4 md:flex-row md:items-end">
             <div>
               <div className="mb-2 flex items-center gap-2"><Badge className="border-[#f0cbbf] bg-[#fff2ed] text-[#bf563e]"><Database className="mr-1 size-3" />Unified intelligence</Badge><span className="text-[10px] text-[#8b9195]">Last updated {elapsed(dashboard.config.updatedAt)}</span></div>
               <h1 className="text-[28px] font-bold tracking-[-0.045em] text-[#142737] sm:text-[32px]">Good morning, Alex.</h1>
               <p className="mt-1 text-[13px] text-[#737d84]">Your growth engine is healthy. Trial conversion is <b className={conversionDelta >= 0 ? "text-[#278255]" : "text-[#cf593e]"}>{conversionDelta >= 0 ? "up" : "down"} {Math.abs(conversionDelta).toFixed(1)}pp</b> this month.</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Button variant="outline"><Filter className="size-4" />All segments<ChevronDown className="size-3.5" /></Button>
+              <DropdownMenu.Root><DropdownMenu.Trigger asChild><Button variant="outline"><Filter className="size-4" />{selectedChannel?.name ?? "All segments"}<ChevronDown className="size-3.5" /></Button></DropdownMenu.Trigger><DropdownMenu.Portal><DropdownMenu.Content sideOffset={6} align="start" className="z-50 min-w-48 rounded-lg border border-[#dadbd6] bg-white p-1 shadow-xl"><DropdownMenu.Item onSelect={() => setSegment("all")} className="flex cursor-pointer items-center justify-between rounded-md px-3 py-2 text-xs font-medium outline-none hover:bg-[#f2f2ee]">All segments{segment === "all" && <Check className="size-3.5 text-[#ee684a]" />}</DropdownMenu.Item>{dashboard.channels.map((channel) => <DropdownMenu.Item key={channel.key} onSelect={() => setSegment(channel.key)} className="flex cursor-pointer items-center justify-between rounded-md px-3 py-2 text-xs font-medium outline-none hover:bg-[#f2f2ee]">{channel.name}{segment === channel.key && <Check className="size-3.5 text-[#ee684a]" />}</DropdownMenu.Item>)}</DropdownMenu.Content></DropdownMenu.Portal></DropdownMenu.Root>
               <DropdownMenu.Root>
                 <DropdownMenu.Trigger asChild><Button variant="outline"><CalendarDays className="size-4" />Last {range}<ChevronDown className="size-3.5" /></Button></DropdownMenu.Trigger>
                 <DropdownMenu.Portal>
@@ -249,8 +280,8 @@ function App() {
           </section>
 
           <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-            <MetricCard label="MONTHLY RECURRING REVENUE" value={money.format(latest.mrr)} delta={`${Math.abs(percentChange(latest.mrr, prior.mrr)).toFixed(1)}%`} sub={`vs. ${money.format(prior.mrr)} last month`} positive={latest.mrr >= prior.mrr} />
-            <MetricCard label="TRIAL → PAID" value={`${currentConversion.toFixed(1)}%`} delta={`${Math.abs(conversionDelta).toFixed(1)}pp`} sub={`${integer.format(latest.trials)} trials · ${integer.format(latest.paid)} converted`} positive={conversionDelta >= 0} delay="delay-1" />
+            <MetricCard label="MONTHLY RECURRING REVENUE" value={money.format(visibleMrr)} delta={`${Math.abs(percentChange(visibleMrr, visiblePriorMrr)).toFixed(1)}%`} sub={`vs. ${money.format(visiblePriorMrr)} prior period`} positive={visibleMrr >= visiblePriorMrr} />
+            <MetricCard label="TRIAL → PAID" value={`${currentConversion.toFixed(1)}%`} delta={`${Math.abs(conversionDelta).toFixed(1)}pp`} sub={`${integer.format(visibleTrials)} trials · ${integer.format(visiblePaid)} converted`} positive={conversionDelta >= 0} delay="delay-1" />
             <MetricCard label="ACTIVE CUSTOMERS" value={integer.format(dashboard.config.activeCustomers)} delta={`${Math.abs(activeDelta).toFixed(1)}%`} sub={`${integer.format(dashboard.config.activeCustomers - dashboard.config.priorActiveCustomers)} net new this month`} positive={activeDelta >= 0} delay="delay-2" />
             <MetricCard label="MONTHLY CHURN" value={`${churnRate.toFixed(1)}%`} delta={`${Math.abs(churnRate - dashboard.config.churnTarget).toFixed(1)}pp`} sub={`Target is below ${dashboard.config.churnTarget.toFixed(1)}%`} positive={churnRate <= dashboard.config.churnTarget} delay="delay-3" />
           </section>
@@ -281,7 +312,7 @@ function App() {
             </div>
 
             <div className="enter-up delay-2 rounded-xl border border-[#deded8] bg-white p-4 shadow-[0_1px_2px_rgba(20,32,44,.04)] sm:p-5">
-              <div className="mb-5 flex items-start justify-between"><div><h2 className="text-sm font-bold">Conversion funnel</h2><p className="mt-1 text-[11px] text-[#858c91]">Current month · All sources</p></div><Button variant="ghost" size="icon" className="size-7"><MoreHorizontal className="size-4" /></Button></div>
+              <div className="mb-5 flex items-start justify-between"><div><h2 className="text-sm font-bold">Conversion funnel</h2><p className="mt-1 text-[11px] text-[#858c91]">Current month · {selectedChannel?.name ?? "All sources"}</p></div><Button variant="ghost" size="sm" onClick={() => navigate("journeys")}>Journeys<ArrowRight className="size-3" /></Button></div>
               <div className="space-y-3.5">
                 {funnelData.map((stage, index) => (
                   <div key={stage.name}>
@@ -298,7 +329,7 @@ function App() {
 
           <section className="mt-3 grid gap-3 xl:grid-cols-[minmax(0,1.35fr)_minmax(420px,1fr)]">
             <div className="rounded-xl border border-[#deded8] bg-white shadow-[0_1px_2px_rgba(20,32,44,.04)]">
-              <div className="flex items-center justify-between border-b border-[#e9e9e5] px-4 py-4 sm:px-5"><div><h2 className="text-sm font-bold">Acquisition performance</h2><p className="mt-1 text-[11px] text-[#858c91]">Revenue contribution by first-touch channel</p></div><button className="text-[10px] font-bold text-[#3d5869]">View report</button></div>
+              <div className="flex items-center justify-between border-b border-[#e9e9e5] px-4 py-4 sm:px-5"><div><h2 className="text-sm font-bold">Acquisition performance</h2><p className="mt-1 text-[11px] text-[#858c91]">Revenue contribution by first-touch channel</p></div><button onClick={() => navigate("revenue")} className="flex items-center gap-1 text-[10px] font-bold text-[#3d5869] hover:text-[#ef684a]">View report<ArrowRight className="size-3" /></button></div>
               <div className="fine-scrollbar overflow-x-auto">
                 <table className="w-full min-w-[610px] text-left">
                   <thead><tr className="border-b border-[#eeeeea] text-[9px] font-bold uppercase tracking-[.08em] text-[#959b9e]"><th className="px-5 py-3">Channel</th><th className="px-3 py-3">Leads</th><th className="px-3 py-3">Trials</th><th className="px-3 py-3">Trial → paid</th><th className="px-3 py-3">New MRR</th><th className="px-5 py-3 text-right">Trend</th></tr></thead>
@@ -319,13 +350,14 @@ function App() {
 
               <div className="rounded-xl border border-[#deded8] bg-white p-4 shadow-[0_1px_2px_rgba(20,32,44,.04)]">
                 <div className="mb-4 flex items-start justify-between"><div><h2 className="text-sm font-bold">Connected sources</h2><p className="mt-1 text-[11px] text-[#858c91]">Streaming into warehouse</p></div><Link2 className="size-4 text-[#899196]" /></div>
-                <div className="space-y-3">{dashboard.sources.map((source) => <div key={source.name} className="flex items-center gap-2.5"><div className="grid size-8 shrink-0 place-items-center rounded-lg text-xs font-extrabold text-white" style={{ background: source.color }}>{source.initial}</div><div className="min-w-0 flex-1"><div className="flex items-center gap-1.5"><span className="truncate text-[10px] font-bold">{source.name}</span><span className={cn("size-1.5 rounded-full", source.status === "healthy" ? "bg-[#3db477]" : "bg-[#d99b4d]")} /></div><div className="truncate text-[8px] text-[#92989c]">{elapsed(source.lastEventAt)} · {integer.format(source.records)}</div></div><ChevronRight className="size-3.5 text-[#b2b6b7]" /></div>)}</div>
+                <div className="space-y-1">{dashboard.sources.map((source) => <button onClick={() => navigate("sources")} key={source.name} className="flex w-full items-center gap-2.5 rounded-lg p-1.5 text-left hover:bg-[#f5f5f1]"><div className="grid size-8 shrink-0 place-items-center rounded-lg text-xs font-extrabold text-white" style={{ background: source.color }}>{source.initial}</div><div className="min-w-0 flex-1"><div className="flex items-center gap-1.5"><span className="truncate text-[10px] font-bold">{source.name}</span><span className={cn("size-1.5 rounded-full", source.status === "healthy" ? "bg-[#3db477]" : "bg-[#d99b4d]")} /></div><div className="truncate text-[8px] text-[#92989c]">{elapsed(source.lastEventAt)} · {integer.format(source.records)}</div></div><ChevronRight className="size-3.5 text-[#b2b6b7]" /></button>)}</div>
                 <button onClick={() => setLabOpen(true)} className="mt-4 flex w-full items-center justify-center gap-1 border-t border-[#eeeeea] pt-3 text-[9px] font-bold text-[#435b69]"><Activity className="size-3" />Open ingestion monitor</button>
               </div>
             </div>
           </section>
 
-          <footer className="flex items-center justify-between px-1 py-5 text-[9px] text-[#989da0]"><span>Convex data warehouse · Updated continuously</span><div className="flex gap-4"><span className="flex items-center gap-1"><Clock3 className="size-3" />UTC−04:00</span><span className="flex items-center gap-1"><Activity className="size-3" />{recentEvents.length} recent events</span></div></footer>
+          </> : <WorkspaceView view={activeView} dashboard={dashboard as EditableDashboardData} customers={customers} events={recentEvents} onOpenLab={() => setLabOpen(true)} onOpenEditor={() => setEditorOpen(true)} onNavigate={navigate} />}
+          <footer className="flex items-center justify-between px-1 py-5 text-[9px] text-[#989da0]"><span>Convex data warehouse · Updated continuously</span><div className="flex gap-4"><span className="flex items-center gap-1"><Clock3 className="size-3" />UTC−04:00</span><button onClick={() => navigate("events")} className="flex items-center gap-1 hover:text-[#ef684a]"><Activity className="size-3" />{recentEvents.length} recent events</button></div></footer>
         </div>
       </main>
     </div>

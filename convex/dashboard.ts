@@ -112,3 +112,11 @@ export const recentEvents = query({
     return await ctx.db.query("webhookEvents").withIndex("by_received_at").order("desc").take(Math.min(limit, 50))
   },
 })
+
+export const customers = query({
+  args: { limit: v.optional(v.number()) },
+  handler: async (ctx, { limit = 100 }) => {
+    const customers = await ctx.db.query("customers").collect()
+    return customers.sort((a, b) => b.updatedAt - a.updatedAt).slice(0, Math.min(limit, 250))
+  },
+})
