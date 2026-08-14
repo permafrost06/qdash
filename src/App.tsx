@@ -295,7 +295,7 @@ export default function App() {
   const recentEvents =
     useQuery(
       api.dashboard.recentEvents,
-      activeView === "sources" ? { limit: 30 } : "skip",
+      activeView === "overview" || activeView === "sources" ? { limit: 30 } : "skip",
     ) ?? [];
   const seedDashboard = useMutation(api.dashboard.seed);
   const validatePasscode = useAction(api.mockWebhooks.validatePasscode);
@@ -697,6 +697,61 @@ export default function App() {
                       ))}
                     </tbody>
                   </table>
+                </div>
+              </section>
+
+              <section className="mt-3 overflow-hidden rounded-xl border border-[#deded8] bg-white shadow-[0_1px_2px_rgba(20,32,44,.04)]">
+                <div className="flex items-start justify-between gap-4 border-b border-[#e9e9e5] px-4 py-4 sm:px-5">
+                  <div>
+                    <h2 className="text-sm font-bold">Latest webhooks</h2>
+                    <p className="mt-1 text-[11px] text-[#858c91]">
+                      Most recent events received from connected systems
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => navigate("sources")}
+                    className="shrink-0 text-[10px] font-bold text-[#00777e] hover:text-[#005f65]"
+                  >
+                    View all
+                  </button>
+                </div>
+                <div className="divide-y divide-[#eeeeea]">
+                  {recentEvents.slice(0, 8).map((event) => (
+                    <div
+                      key={event._id}
+                      className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 text-[10px] sm:grid-cols-[minmax(0,1fr)_140px_90px_100px] sm:px-5"
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span
+                          className={cn(
+                            "size-1.5 shrink-0 rounded-full",
+                            event.status === "processed" ? "bg-[#36ad73]" : "bg-[#d65e44]",
+                          )}
+                        />
+                        <div className="min-w-0">
+                          <div className="truncate font-bold text-[#263b48]">{event.type}</div>
+                          <div className="mt-0.5 text-[9px] capitalize text-[#92989c] sm:hidden">
+                            {event.status}
+                          </div>
+                        </div>
+                      </div>
+                      <span className="hidden truncate font-semibold text-[#657078] sm:block">
+                        {dashboard.sources.find((source) => source.key === event.source)?.name ?? event.source}
+                      </span>
+                      <span className="hidden capitalize text-[#657078] sm:block">{event.status}</span>
+                      <div className="text-right text-[#92989c]">
+                        <span className="block max-w-28 truncate font-semibold text-[#657078] sm:hidden">
+                          {dashboard.sources.find((source) => source.key === event.source)?.name ?? event.source}
+                        </span>
+                        <time className="mt-0.5 block">{elapsed(event.receivedAt)}</time>
+                      </div>
+                    </div>
+                  ))}
+                  {!recentEvents.length && (
+                    <p className="px-4 py-5 text-[10px] text-[#91979a] sm:px-5">
+                      No recent data activity.
+                    </p>
+                  )}
                 </div>
               </section>
             </>
