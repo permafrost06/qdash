@@ -13,7 +13,7 @@ import {
   Table2,
   X,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Area,
   AreaChart,
@@ -44,6 +44,11 @@ const viewTitles: Record<View, string> = {
   kpis: "KPI Explorer",
   sources: "Data sources",
   tables: "Table view",
+};
+
+const viewFromHash = (): View => {
+  const view = window.location.hash.replace(/^#\/?/, "");
+  return navItems.some((item) => item.id === view) ? (view as View) : "overview";
 };
 
 const money = new Intl.NumberFormat("en-US", {
@@ -201,7 +206,7 @@ function ConversionTooltip({
 
 export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [activeView, setActiveView] = useState<View>("overview");
+  const [activeView, setActiveView] = useState<View>(viewFromHash);
   const liveDashboard = useQuery(api.dashboard.get);
   const dashboard = liveDashboard === null ? undefined : liveDashboard;
   const recentEvents =
@@ -209,6 +214,12 @@ export default function App() {
       api.dashboard.recentEvents,
       activeView === "sources" ? { limit: 30 } : "skip",
     ) ?? [];
+
+  useEffect(() => {
+    const syncView = () => setActiveView(viewFromHash());
+    window.addEventListener("hashchange", syncView);
+    return () => window.removeEventListener("hashchange", syncView);
+  }, []);
 
   if (dashboard === undefined) {
     return (
@@ -271,7 +282,9 @@ export default function App() {
   ];
 
   const navigate = (view: View) => {
+    if (view === activeView) return;
     setActiveView(view);
+    window.location.hash = `/${view}`;
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
