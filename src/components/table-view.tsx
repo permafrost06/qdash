@@ -112,16 +112,6 @@ export function TableView() {
 
   return (
     <>
-      <div className="mb-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="text-[28px] font-bold tracking-[-0.045em] text-[#142737] sm:text-[32px]">Table view</h1>
-            <p className="mt-1 max-w-2xl text-[13px] text-[#737d84]">Browse every Convex table and inspect its raw documents in real time.</p>
-          </div>
-          <Badge className="border-[#d9ddd9] bg-white text-[#667279]">Read only</Badge>
-        </div>
-      </div>
-
       <label className="mb-3 block lg:hidden">
         <span className="mb-1.5 block text-[9px] font-bold uppercase tracking-[.12em] text-[#858d91]">Database table</span>
         <select
@@ -164,7 +154,10 @@ export function TableView() {
               </div>
               <p className="mt-1 text-[10px] text-[#858c91]">{table.description}</p>
             </div>
-            <span className="text-[10px] font-semibold text-[#7b8489]">{rows.length} {rows.length === 1 ? "row" : "rows"} loaded</span>
+            <div className="flex items-center gap-2">
+              <Badge className="border-[#d9ddd9] bg-white text-[#667279]">Read only</Badge>
+              <span className="text-[10px] font-semibold text-[#7b8489]">{rows.length} {rows.length === 1 ? "row" : "rows"} loaded</span>
+            </div>
           </div>
 
           {status === "LoadingFirstPage" ? (
