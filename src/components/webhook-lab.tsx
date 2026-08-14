@@ -96,9 +96,6 @@ export function WebhookLab({
               <Radio className="size-4 text-[#008088]" />
               <h2 className="text-base font-bold">Webhook Lab</h2>
             </div>
-            <p className="mt-1 text-[11px] text-[#7c858b]">
-              Simulate GHL, REsimpli product, and Stripe account lifecycle events.
-            </p>
           </div>
         </div>
         <div className="space-y-4 p-5">
