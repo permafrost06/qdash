@@ -565,7 +565,7 @@ export default function App() {
                       onClick={() => navigate("kpis")}
                       className="text-[10px] font-bold text-[#00777e] hover:text-[#005f65]"
                     >
-                      Open metric definition
+                      Open KPI Explorer
                     </button>
                   </div>
                   <div className="h-[285px] w-full">
