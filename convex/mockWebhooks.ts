@@ -300,9 +300,8 @@ export const stopStream = mutation({
 })
 
 export const status = query({
-  args: { passcode: v.string() },
-  handler: async (ctx, { passcode }) => {
-    authorize(passcode)
+  args: {},
+  handler: async (ctx) => {
     const stream = await ctx.db.query("mockStream").withIndex("by_key", (q) => q.eq("key", "primary")).unique()
     const deliveries = await ctx.db.query("mockDeliveries").withIndex("by_created_at").order("desc").take(20)
     const running = Boolean(stream?.running && stream.expiresAt && stream.expiresAt > Date.now())

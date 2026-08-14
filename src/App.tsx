@@ -1,4 +1,4 @@
-import { useQuery } from "convex/react";
+import { useAction, useMutation, useQuery } from "convex/react";
 import {
   Activity,
   ArrowDownRight,
@@ -8,12 +8,14 @@ import {
   Database,
   Gauge,
   LayoutDashboard,
+  LoaderCircle,
+  LockKeyhole,
   Menu,
   ScanSearch,
   Table2,
   X,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   Area,
   AreaChart,
@@ -28,7 +30,10 @@ import { WorkspaceView, type View } from "./components/workspace-view";
 import { CustomerInspector } from "./components/customer-inspector";
 import { TableView } from "./components/table-view";
 import { Button } from "./components/ui/button";
+import { DemoDataControls } from "./components/webhook-lab";
 import { cn } from "./lib/utils";
+
+const passcodeStorageKey = "qdash.demoPasscode";
 
 const navItems = [
   { id: "overview" as const, name: "Dashboard", icon: LayoutDashboard },
@@ -204,9 +209,87 @@ function ConversionTooltip({
   );
 }
 
+function DemoAccessGate({
+  error,
+  onAuthenticate,
+  onContinueWithoutPasscode,
+}: {
+  error: string;
+  onAuthenticate: (passcode: string) => Promise<boolean>;
+  onContinueWithoutPasscode: () => void;
+}) {
+  const [passcode, setPasscode] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!passcode) return;
+    setSubmitting(true);
+    await onAuthenticate(passcode);
+    setSubmitting(false);
+  };
+
+  return (
+    <main className="grid min-h-screen place-items-center bg-[#f2f1ed] p-4">
+      <section className="w-full max-w-sm rounded-2xl border border-[#d9dcd7] bg-white p-6 shadow-[0_24px_70px_rgba(20,39,55,.10)] sm:p-7">
+        <div className="grid size-10 place-items-center rounded-xl bg-[#102331] text-white">
+          <LockKeyhole className="size-4" />
+        </div>
+        <h1 className="mt-5 text-xl font-bold tracking-[-.035em] text-[#142737]">
+          Enter Q-Dash
+        </h1>
+        <p className="mt-1.5 text-[11px] leading-5 text-[#737d84]">
+          Enter the control passcode to run the demo scenario, or continue with
+          read-only access.
+        </p>
+        <form className="mt-5" onSubmit={submit}>
+          <label
+            htmlFor="demo-passcode"
+            className="text-[9px] font-bold uppercase tracking-[.13em] text-[#717980]"
+          >
+            Control passcode
+          </label>
+          <input
+            id="demo-passcode"
+            type="password"
+            autoFocus
+            autoComplete="current-password"
+            className="mt-2 h-10 w-full rounded-lg border border-[#d9d9d3] bg-[#fafaf7] px-3 text-xs outline-none focus:border-[#008088] focus:bg-white"
+            value={passcode}
+            onChange={(event) => setPasscode(event.target.value)}
+            placeholder="Enter passcode"
+          />
+          {error && (
+            <p className="mt-2 text-[10px] font-medium leading-4 text-[#b4513b]">
+              {error}
+            </p>
+          )}
+          <Button type="submit" className="mt-4 w-full" disabled={submitting || !passcode}>
+            {submitting && <LoaderCircle className="size-4 animate-spin" />}
+            {submitting ? "Checking access..." : "Continue with passcode"}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            className="mt-2 w-full text-[#657078]"
+            onClick={onContinueWithoutPasscode}
+          >
+            Continue without passcode
+          </Button>
+        </form>
+      </section>
+    </main>
+  );
+}
+
 export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [activeView, setActiveView] = useState<View>(viewFromHash);
+  const savedPasscode = localStorage.getItem(passcodeStorageKey);
+  const [authenticatedPasscode, setAuthenticatedPasscode] = useState<string | null>(null);
+  const [checkingPasscode, setCheckingPasscode] = useState(Boolean(savedPasscode));
+  const [accessGranted, setAccessGranted] = useState(Boolean(savedPasscode));
+  const [passcodeError, setPasscodeError] = useState("");
   const liveDashboard = useQuery(api.dashboard.get);
   const dashboard = liveDashboard === null ? undefined : liveDashboard;
   const recentEvents =
@@ -214,12 +297,103 @@ export default function App() {
       api.dashboard.recentEvents,
       activeView === "sources" ? { limit: 30 } : "skip",
     ) ?? [];
+  const seedDashboard = useMutation(api.dashboard.seed);
+  const validatePasscode = useAction(api.mockWebhooks.validatePasscode);
+
+  useEffect(() => {
+    if (liveDashboard === null) void seedDashboard();
+  }, [liveDashboard, seedDashboard]);
+
+  useEffect(() => {
+    if (!savedPasscode) return;
+    let active = true;
+    void validatePasscode({ passcode: savedPasscode })
+      .then(() => {
+        if (active) setAuthenticatedPasscode(savedPasscode);
+      })
+      .catch(() => {
+        localStorage.removeItem(passcodeStorageKey);
+        if (active) {
+          setAccessGranted(false);
+          setPasscodeError("Your saved passcode is no longer valid.");
+        }
+      })
+      .finally(() => {
+        if (active) setCheckingPasscode(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [savedPasscode, validatePasscode]);
+
+  useEffect(() => {
+    if (!authenticatedPasscode) return;
+    const requireSavedPasscode = () => {
+      if (localStorage.getItem(passcodeStorageKey) === authenticatedPasscode) return;
+      setAuthenticatedPasscode(null);
+      setPasscodeError("");
+    };
+    window.addEventListener("storage", requireSavedPasscode);
+    document.addEventListener("visibilitychange", requireSavedPasscode);
+    return () => {
+      window.removeEventListener("storage", requireSavedPasscode);
+      document.removeEventListener("visibilitychange", requireSavedPasscode);
+    };
+  }, [authenticatedPasscode]);
 
   useEffect(() => {
     const syncView = () => setActiveView(viewFromHash());
     window.addEventListener("hashchange", syncView);
     return () => window.removeEventListener("hashchange", syncView);
   }, []);
+
+  const authenticate = async (passcode: string) => {
+    setPasscodeError("");
+    try {
+      await validatePasscode({ passcode });
+      localStorage.setItem(passcodeStorageKey, passcode);
+      setAuthenticatedPasscode(passcode);
+      setAccessGranted(true);
+      return true;
+    } catch (validationError) {
+      setPasscodeError(
+        validationError instanceof Error
+          ? validationError.message.replace(/^.*Uncaught Error: /, "")
+          : "Could not verify the passcode.",
+      );
+      return false;
+    }
+  };
+
+  const clearPasscode = () => {
+    localStorage.removeItem(passcodeStorageKey);
+    setAuthenticatedPasscode(null);
+    setPasscodeError("Your saved passcode is no longer valid.");
+  };
+
+  if (checkingPasscode) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-[#f2f1ed]">
+        <div className="text-center">
+          <div className="mx-auto mb-3 size-8 animate-spin rounded-full border-2 border-[#d7d7d1] border-t-[#008088]" />
+          <p className="text-xs font-semibold text-[#68737b]">Checking saved access...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!accessGranted) {
+    return (
+      <DemoAccessGate
+        error={passcodeError}
+        onAuthenticate={authenticate}
+        onContinueWithoutPasscode={() => {
+          setPasscodeError("");
+          setAccessGranted(true);
+        }}
+      />
+    );
+  }
 
   if (dashboard === undefined) {
     return (
@@ -289,7 +463,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[#f2f1ed]">
+    <div className="min-h-screen overflow-x-clip bg-[#f2f1ed]">
       <Sidebar
         open={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
@@ -298,8 +472,8 @@ export default function App() {
       />
 
       <main className="min-h-screen lg:ml-[218px]">
-        <header className="sticky top-0 z-30 flex h-[68px] items-center border-b border-[#dcddd8] bg-[#f7f6f2]/92 px-4 backdrop-blur-xl sm:px-6 xl:px-8">
-          <div className="flex items-center gap-3">
+        <header className="sticky top-0 z-30 border-b border-[#dcddd8] bg-[#f7f6f2]/92 backdrop-blur-xl">
+          <div className="flex h-[68px] items-center gap-3 px-4 sm:px-6 xl:px-8">
             <Button
               variant="ghost"
               size="icon"
@@ -312,6 +486,12 @@ export default function App() {
               {viewTitles[activeView]}
             </span>
           </div>
+          <DemoDataControls
+            passcode={authenticatedPasscode}
+            passcodeError={passcodeError}
+            onAuthenticate={authenticate}
+            onPasscodeInvalid={clearPasscode}
+          />
         </header>
 
         <div className="mx-auto max-w-[1320px] p-4 sm:p-6 xl:px-8 xl:py-7">
