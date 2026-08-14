@@ -236,11 +236,6 @@ export function WorkspaceView({
 
     return (
       <>
-        <PageHeader
-          title="KPI Explorer"
-          description="Choose a governed metric, inspect its definition, and trend it without rebuilding a spreadsheet."
-        />
-
         <div className="grid gap-3 lg:grid-cols-[270px_minmax(0,1fr)]">
           <aside className={cn(card, "h-fit p-2")}>
             <div className="px-3 pb-2 pt-2 text-[9px] font-bold uppercase tracking-[.12em] text-[#8a9195]">Metric catalog</div>
