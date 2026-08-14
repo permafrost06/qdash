@@ -231,9 +231,17 @@ export default function App() {
   const priorConversion = (prior.paid / Math.max(prior.trials, 1)) * 100;
   const conversionDelta = conversion - priorConversion;
   const mrrDelta = percentChange(latest.mrr, prior.mrr);
+  const activeCustomersDelta = percentChange(
+    dashboard.config.activeCustomers,
+    dashboard.config.priorActiveCustomers,
+  );
+  const trialsDelta = percentChange(latest.trials, prior.trials);
   const churn = (latest.churned / Math.max(dashboard.config.activeCustomers, 1)) * 100;
   const priorChurn = (prior.churned / Math.max(dashboard.config.priorActiveCustomers, 1)) * 100;
   const churnDelta = churn - priorChurn;
+  const arpu = latest.mrr / Math.max(dashboard.config.activeCustomers, 1);
+  const priorArpu = prior.mrr / Math.max(dashboard.config.priorActiveCustomers, 1);
+  const arpuDelta = percentChange(arpu, priorArpu);
   const chartData = months.map((month) => ({
     month: month.label,
     conversion: Number(((month.paid / Math.max(month.trials, 1)) * 100).toFixed(1)),
@@ -301,6 +309,20 @@ export default function App() {
                   positive={mrrDelta >= 0}
                 />
                 <MetricCard
+                  label="Active customers"
+                  value={integer.format(dashboard.config.activeCustomers)}
+                  delta={`${Math.abs(activeCustomersDelta).toFixed(1)}%`}
+                  context={`vs. ${integer.format(dashboard.config.priorActiveCustomers)} last month`}
+                  positive={activeCustomersDelta >= 0}
+                />
+                <MetricCard
+                  label="New trials"
+                  value={integer.format(latest.trials)}
+                  delta={`${Math.abs(trialsDelta).toFixed(1)}%`}
+                  context={`vs. ${integer.format(prior.trials)} last month`}
+                  positive={trialsDelta >= 0}
+                />
+                <MetricCard
                   label="Trial to paid"
                   value={`${conversion.toFixed(1)}%`}
                   delta={`${Math.abs(conversionDelta).toFixed(1)}pp`}
@@ -313,6 +335,13 @@ export default function App() {
                   delta={`${Math.abs(churnDelta).toFixed(1)}pp`}
                   context={`Target below ${dashboard.config.churnTarget.toFixed(1)}%`}
                   positive={churnDelta <= 0}
+                />
+                <MetricCard
+                  label="ARPU"
+                  value={money.format(arpu)}
+                  delta={`${Math.abs(arpuDelta).toFixed(1)}%`}
+                  context={`vs. ${money.format(priorArpu)} last month`}
+                  positive={arpuDelta >= 0}
                 />
               </section>
 
