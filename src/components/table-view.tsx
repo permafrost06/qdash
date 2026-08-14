@@ -8,6 +8,12 @@ import { cn } from "../lib/utils";
 
 const tables = [
   {
+    name: "weeklyMetrics",
+    label: "Weekly metrics",
+    description: "Weekly funnel counts, recurring revenue, and churn.",
+    columns: ["_id", "_creationTime", "key", "label", "eventCount", "leads", "trials", "activated", "paid", "mrr", "churned"],
+  },
+  {
     name: "monthlyMetrics",
     label: "Monthly metrics",
     description: "Monthly funnel counts, recurring revenue, and churn.",
@@ -47,7 +53,7 @@ const tables = [
     name: "mockStream",
     label: "Mock stream",
     description: "Durable webhook simulator scheduling state.",
-    columns: ["_id", "_creationTime", "key", "running", "scenario", "intervalMs", "generation", "expiresAt", "lastRunAt"],
+    columns: ["_id", "_creationTime", "key", "running", "scenario", "intervalMs", "generation", "progress", "total", "expiresAt", "lastRunAt"],
   },
 ] as const;
 
@@ -95,7 +101,7 @@ function CellValue({ column, value }: { column: string; value: unknown }) {
 }
 
 export function TableView() {
-  const [tableName, setTableName] = useState<TableName>("monthlyMetrics");
+  const [tableName, setTableName] = useState<TableName>("weeklyMetrics");
   const [expandedRow, setExpandedRow] = useState<string | null>(null);
   const table = tables.find((item) => item.name === tableName)!;
   const { results, status, loadMore } = usePaginatedQuery(

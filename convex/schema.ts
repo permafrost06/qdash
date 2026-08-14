@@ -22,6 +22,17 @@ export default defineSchema({
     mrr: v.number(),
     churned: v.number(),
   }).index("by_key", ["key"]),
+  weeklyMetrics: defineTable({
+    key: v.string(),
+    label: v.string(),
+    leads: v.number(),
+    trials: v.number(),
+    activated: v.number(),
+    paid: v.number(),
+    mrr: v.number(),
+    churned: v.number(),
+    eventCount: v.optional(v.number()),
+  }).index("by_key", ["key"]),
   channelMetrics: defineTable({
     key: v.string(),
     name: v.string(),
@@ -98,5 +109,7 @@ export default defineSchema({
     generation: v.number(),
     expiresAt: v.optional(v.number()),
     lastRunAt: v.optional(v.number()),
+    progress: v.optional(v.number()),
+    total: v.optional(v.number()),
   }).index("by_key", ["key"]),
 })

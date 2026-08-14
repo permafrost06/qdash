@@ -46,8 +46,6 @@ const viewTitles: Record<View, string> = {
   tables: "Table view",
 };
 
-type Range = "6 months" | "12 months";
-
 const money = new Intl.NumberFormat("en-US", {
   style: "currency",
   currency: "USD",
@@ -203,7 +201,6 @@ function ConversionTooltip({
 
 export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [range, setRange] = useState<Range>("6 months");
   const [activeView, setActiveView] = useState<View>("overview");
   const liveDashboard = useQuery(api.dashboard.get);
   const dashboard = liveDashboard === null ? undefined : liveDashboard;
@@ -224,30 +221,54 @@ export default function App() {
     );
   }
 
-  const months = range === "6 months" ? dashboard.months.slice(-6) : dashboard.months;
-  const latest = dashboard.months.at(-1)!;
-  const prior = dashboard.months.at(-2) ?? latest;
-  const conversion = (latest.paid / Math.max(latest.trials, 1)) * 100;
-  const priorConversion = (prior.paid / Math.max(prior.trials, 1)) * 100;
+  const weeks = dashboard.weeks.filter((week) => week.eventCount > 0);
+  const emptyWeek = dashboard.weeks[0]!;
+  const latest = weeks.at(-1) ?? emptyWeek;
+  const prior = weeks.at(-2) ?? latest;
+  const totalTrials = weeks.reduce((sum, week) => sum + week.trials, 0);
+  const totalPaid = weeks.reduce((sum, week) => sum + week.paid, 0);
+  const priorTrials = weeks.slice(0, -1).reduce((sum, week) => sum + week.trials, 0);
+  const priorPaid = weeks.slice(0, -1).reduce((sum, week) => sum + week.paid, 0);
+  const conversion = (totalPaid / Math.max(totalTrials, 1)) * 100;
+  const priorConversion = (priorPaid / Math.max(priorTrials, 1)) * 100;
   const conversionDelta = conversion - priorConversion;
   const mrrDelta = percentChange(latest.mrr, prior.mrr);
+  const activeByWeek = weeks.map((_, index) =>
+    weeks.slice(0, index + 1).reduce((sum, week) => sum + week.paid - week.churned, 0),
+  );
+  const activeCustomers = activeByWeek.at(-1) ?? 0;
+  const priorActiveCustomers = activeByWeek.at(-2) ?? 0;
   const activeCustomersDelta = percentChange(
-    dashboard.config.activeCustomers,
-    dashboard.config.priorActiveCustomers,
+    activeCustomers,
+    priorActiveCustomers,
   );
   const trialsDelta = percentChange(latest.trials, prior.trials);
-  const churn = (latest.churned / Math.max(dashboard.config.activeCustomers, 1)) * 100;
-  const priorChurn = (prior.churned / Math.max(dashboard.config.priorActiveCustomers, 1)) * 100;
+  const churn = (latest.churned / Math.max(activeCustomers + latest.churned, 1)) * 100;
+  const priorChurn = (prior.churned / Math.max(priorActiveCustomers + prior.churned, 1)) * 100;
   const churnDelta = churn - priorChurn;
-  const arpu = latest.mrr / Math.max(dashboard.config.activeCustomers, 1);
-  const priorArpu = prior.mrr / Math.max(dashboard.config.priorActiveCustomers, 1);
+  const arpu = latest.mrr / Math.max(activeCustomers, 1);
+  const priorArpu = prior.mrr / Math.max(priorActiveCustomers, 1);
   const arpuDelta = percentChange(arpu, priorArpu);
-  const chartData = months.map((month) => ({
-    month: month.label,
-    conversion: Number(((month.paid / Math.max(month.trials, 1)) * 100).toFixed(1)),
-    target: dashboard.config.conversionTarget,
-  }));
-  const totalTrials = months.reduce((sum, month) => sum + month.trials, 0);
+  let runningTrials = 0;
+  let runningPaid = 0;
+  const chartData = weeks.map((week) => {
+    runningTrials += week.trials;
+    runningPaid += week.paid;
+    return {
+      week: week.label,
+      conversion: Number(((runningPaid / Math.max(runningTrials, 1)) * 100).toFixed(1)),
+      target: dashboard.config.conversionTarget,
+    };
+  });
+  const conversionValues = [dashboard.config.conversionTarget, ...chartData.map((point) => point.conversion)];
+  const conversionPadding = Math.max(
+    0.5,
+    (Math.max(...conversionValues) - Math.min(...conversionValues)) * 0.05,
+  );
+  const conversionDomain: [number, number] = [
+    Math.max(0, Math.min(...conversionValues) - conversionPadding),
+    Math.min(100, Math.max(...conversionValues) + conversionPadding),
+  ];
 
   const navigate = (view: View) => {
     setActiveView(view);
@@ -287,17 +308,10 @@ export default function App() {
                 <span className="hidden text-[10px] text-[#8b9195] sm:block">
                   Updated {elapsed(dashboard.config.updatedAt)}
                 </span>
-                <label className="relative ml-auto flex items-center">
-                  <CalendarDays className="pointer-events-none absolute left-3 size-4 text-[#68747b]" />
-                  <select
-                    value={range}
-                    onChange={(event) => setRange(event.target.value as Range)}
-                    className="h-9 appearance-none rounded-lg border border-[#d8dad5] bg-white pl-9 pr-8 text-[11px] font-semibold outline-none focus:border-[#008088]"
-                  >
-                    <option value="6 months">Last 6 months</option>
-                    <option value="12 months">Last 12 months</option>
-                  </select>
-                </label>
+                <div className="ml-auto flex h-9 items-center gap-2 rounded-lg border border-[#d8dad5] bg-white px-3 text-[11px] font-semibold text-[#53636c]">
+                  <CalendarDays className="size-4 text-[#008088]" />
+                  14-week growth replay
+                </div>
               </section>
 
               <section className="grid gap-3 sm:grid-cols-3">
@@ -305,21 +319,21 @@ export default function App() {
                   label="Monthly recurring revenue"
                   value={money.format(latest.mrr)}
                   delta={`${Math.abs(mrrDelta).toFixed(1)}%`}
-                  context={`vs. ${money.format(prior.mrr)} last month`}
+                  context={`vs. ${money.format(prior.mrr)} prior week`}
                   positive={mrrDelta >= 0}
                 />
                 <MetricCard
                   label="Active customers"
-                  value={integer.format(dashboard.config.activeCustomers)}
+                  value={integer.format(activeCustomers)}
                   delta={`${Math.abs(activeCustomersDelta).toFixed(1)}%`}
-                  context={`vs. ${integer.format(dashboard.config.priorActiveCustomers)} last month`}
+                  context={`vs. ${integer.format(priorActiveCustomers)} prior week`}
                   positive={activeCustomersDelta >= 0}
                 />
                 <MetricCard
                   label="New trials"
                   value={integer.format(latest.trials)}
                   delta={`${Math.abs(trialsDelta).toFixed(1)}%`}
-                  context={`vs. ${integer.format(prior.trials)} last month`}
+                  context={`vs. ${integer.format(prior.trials)} prior week`}
                   positive={trialsDelta >= 0}
                 />
                 <MetricCard
@@ -330,7 +344,7 @@ export default function App() {
                   positive={conversionDelta >= 0}
                 />
                 <MetricCard
-                  label="Monthly churn"
+                  label="Weekly churn"
                   value={`${churn.toFixed(1)}%`}
                   delta={`${Math.abs(churnDelta).toFixed(1)}pp`}
                   context={`Target below ${dashboard.config.churnTarget.toFixed(1)}%`}
@@ -340,7 +354,7 @@ export default function App() {
                   label="ARPU"
                   value={money.format(arpu)}
                   delta={`${Math.abs(arpuDelta).toFixed(1)}%`}
-                  context={`vs. ${money.format(priorArpu)} last month`}
+                  context={`vs. ${money.format(priorArpu)} prior week`}
                   positive={arpuDelta >= 0}
                 />
               </section>
@@ -371,9 +385,10 @@ export default function App() {
                           </linearGradient>
                         </defs>
                         <CartesianGrid stroke="#eaebe7" vertical={false} />
-                        <XAxis dataKey="month" axisLine={false} tickLine={false} dy={8} />
+                        <XAxis dataKey="week" axisLine={false} tickLine={false} dy={8} interval="preserveStartEnd" />
                         <YAxis
-                          domain={[20, 45]}
+                          domain={conversionDomain}
+                          tickCount={5}
                           axisLine={false}
                           tickLine={false}
                           tickFormatter={(value) => `${value}%`}
@@ -394,6 +409,7 @@ export default function App() {
                           stroke="#008088"
                           strokeWidth={2.5}
                           fill="url(#conversionFill)"
+                          dot={{ r: 3, fill: "#008088", stroke: "#fff", strokeWidth: 2 }}
                           activeDot={{ r: 5, fill: "#008088", stroke: "#fff", strokeWidth: 3 }}
                         />
                       </AreaChart>

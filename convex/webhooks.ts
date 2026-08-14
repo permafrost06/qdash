@@ -26,9 +26,14 @@ export const ingest = internalMutation({
     }
 
     const monthKey = String(event.payload.monthKey ?? "2026-08")
+    const weekKey = String(event.payload.weekKey ?? "2026-W36")
     const channelKey = String(event.payload.channelKey ?? "organic")
     const customerId = String(event.payload.customerId ?? event.payload.id ?? event.providerEventId)
+    const parsedCount = Number(event.payload.count ?? 1)
+    const count = Number.isFinite(parsedCount) ? Math.max(1, Math.floor(parsedCount)) : 1
     const month = await ctx.db.query("monthlyMetrics").withIndex("by_key", (q) => q.eq("key", monthKey)).unique()
+    const weeks = await ctx.db.query("weeklyMetrics").collect()
+    const week = weeks.find((row) => row.key === weekKey)
     const channel = await ctx.db.query("channelMetrics").withIndex("by_key", (q) => q.eq("key", channelKey)).unique()
     const config = await ctx.db.query("dashboardConfig").withIndex("by_key", (q) => q.eq("key", "primary")).unique()
     const sourceId = String(
@@ -51,8 +56,8 @@ export const ingest = internalMutation({
       await ctx.db.patch(eventId, { customerId: customer.externalId })
     }
 
-    if (!month || !channel || !config) {
-      await ctx.db.patch(eventId, { status: "rejected", error: "Unknown month or channel" })
+    if (!month || !week || !channel || !config) {
+      await ctx.db.patch(eventId, { status: "rejected", error: "Unknown week, month, or channel" })
       return { duplicate: false, rejected: true }
     }
 
@@ -62,39 +67,58 @@ export const ingest = internalMutation({
       if (customer) await ctx.db.patch(customer._id, value)
       else await ctx.db.insert("customers", value)
     }
+    const revealWeek = async () => await ctx.db.patch(week._id, { eventCount: (week.eventCount ?? 0) + 1 })
 
     if (event.source === "ghl" && event.type === "contact.created") {
-      await ctx.db.patch(month._id, { leads: month.leads + 1 })
-      await ctx.db.patch(channel._id, { leads: channel.leads + 1 })
+      await revealWeek()
+      await ctx.db.patch(month._id, { leads: month.leads + count })
+      await ctx.db.patch(week._id, { leads: week.leads + count })
+      await ctx.db.patch(channel._id, { leads: channel.leads + count })
       await setCustomer("lead")
     } else if (event.source === "admin" && event.type === "trial.started") {
+      await revealWeek()
       if (customer?.state !== "trial") {
-        await ctx.db.patch(month._id, { trials: month.trials + 1 })
-        await ctx.db.patch(channel._id, { trials: channel.trials + 1 })
+        await ctx.db.patch(month._id, { trials: month.trials + count })
+        await ctx.db.patch(week._id, { trials: week.trials + count })
+        await ctx.db.patch(channel._id, { trials: channel.trials + count })
       }
       await setCustomer("trial")
     } else if (event.source === "admin" && event.type === "customer.activated") {
-      if (customer?.state !== "activated") await ctx.db.patch(month._id, { activated: month.activated + 1 })
-      await setCustomer("activated")
+      await revealWeek()
+      if (customer?.state !== "activated") await ctx.db.patch(month._id, { activated: month.activated + count })
+      if (customer?.state !== "activated") await ctx.db.patch(week._id, { activated: week.activated + count })
+      await setCustomer(customer?.state === "paid" || customer?.state === "churned" ? customer.state : "activated")
     } else if (event.source === "stripe" && event.type === "invoice.payment_succeeded") {
+      await revealWeek()
       const amount = Math.max(0, Number(event.payload.mrr ?? event.payload.amount ?? 0))
       if (customer?.state !== "paid") {
-        await ctx.db.patch(month._id, { paid: month.paid + 1, mrr: month.mrr + amount })
-        await ctx.db.patch(channel._id, { paid: channel.paid + 1, mrr: channel.mrr + amount })
-        await ctx.db.patch(config._id, { activeCustomers: config.activeCustomers + 1, updatedAt: receivedAt })
+        await ctx.db.patch(month._id, { paid: month.paid + count, mrr: month.mrr + amount })
+        await ctx.db.patch(week._id, { paid: week.paid + count })
+        for (const snapshot of weeks.filter((row) => row.key >= weekKey)) {
+          await ctx.db.patch(snapshot._id, { mrr: snapshot.mrr + amount })
+        }
+        await ctx.db.patch(channel._id, { paid: channel.paid + count, mrr: channel.mrr + amount })
+        await ctx.db.patch(config._id, { activeCustomers: config.activeCustomers + count, updatedAt: receivedAt })
       }
       await setCustomer("paid", amount)
     } else if (event.source === "stripe" && event.type === "customer.subscription.deleted") {
+      await revealWeek()
       const amount = Math.max(0, Number(event.payload.mrr ?? customer?.mrr ?? 0))
       if (customer?.state !== "churned") {
-        await ctx.db.patch(month._id, { churned: month.churned + 1, mrr: Math.max(0, month.mrr - amount) })
+        await ctx.db.patch(month._id, { churned: month.churned + count, mrr: Math.max(0, month.mrr - amount) })
+        await ctx.db.patch(week._id, { churned: week.churned + count })
+        for (const snapshot of weeks.filter((row) => row.key >= weekKey)) {
+          await ctx.db.patch(snapshot._id, { mrr: Math.max(0, snapshot.mrr - amount) })
+        }
         await ctx.db.patch(channel._id, { mrr: Math.max(0, channel.mrr - amount) })
-        await ctx.db.patch(config._id, { activeCustomers: Math.max(0, config.activeCustomers - 1), updatedAt: receivedAt })
+        await ctx.db.patch(config._id, { activeCustomers: Math.max(0, config.activeCustomers - count), updatedAt: receivedAt })
       }
       await setCustomer("churned", 0)
     } else if (event.source === "stripe" && event.type === "customer.subscription.created") {
+      await revealWeek()
       await setCustomer(customer?.state ?? "activated", Number(event.payload.mrr ?? 0))
     } else if (event.source === "ghl" && event.type === "opportunity.status_changed") {
+      await revealWeek()
       await setCustomer(customer?.state ?? "lead")
     } else {
       await ctx.db.patch(eventId, { status: "rejected", error: `Unsupported event type: ${event.type}` })

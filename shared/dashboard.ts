@@ -9,6 +9,10 @@ export type MonthlyMetric = {
   churned: number
 }
 
+export type WeeklyMetric = MonthlyMetric & {
+  eventCount: number
+}
+
 export type ChannelMetric = {
   key: string
   name: string
@@ -45,6 +49,7 @@ export type DashboardConfig = {
 export type EditableDashboardData = {
   config: DashboardConfig
   months: MonthlyMetric[]
+  weeks: WeeklyMetric[]
   channels: ChannelMetric[]
   sources: DataSource[]
 }
@@ -75,6 +80,22 @@ export const defaultDashboardData: EditableDashboardData = {
     { key: "2026-06", label: "Jun", leads: 3520, trials: 561, activated: 338, paid: 200, mrr: 115800, churned: 36 },
     { key: "2026-07", label: "Jul", leads: 3680, trials: 598, activated: 361, paid: 221, mrr: 117580, churned: 41 },
     { key: "2026-08", label: "Aug", leads: 3840, trials: 631, activated: 402, paid: 242, mrr: 127460, churned: 50 },
+  ],
+  weeks: [
+    { key: "2026-W27", label: "Jun 29", leads: 10, trials: 4, activated: 2, paid: 1, mrr: 1196, churned: 0, eventCount: 1 },
+    { key: "2026-W28", label: "Jul 6", leads: 12, trials: 5, activated: 3, paid: 2, mrr: 1345, churned: 0, eventCount: 1 },
+    { key: "2026-W29", label: "Jul 13", leads: 14, trials: 6, activated: 4, paid: 2, mrr: 1494, churned: 0, eventCount: 1 },
+    { key: "2026-W30", label: "Jul 20", leads: 16, trials: 7, activated: 4, paid: 3, mrr: 1793, churned: 0, eventCount: 1 },
+    { key: "2026-W31", label: "Jul 27", leads: 18, trials: 8, activated: 5, paid: 3, mrr: 1942, churned: 0, eventCount: 1 },
+    { key: "2026-W32", label: "Aug 3", leads: 20, trials: 9, activated: 6, paid: 4, mrr: 2241, churned: 0, eventCount: 1 },
+    { key: "2026-W33", label: "Aug 10", leads: 22, trials: 10, activated: 7, paid: 4, mrr: 2390, churned: 0, eventCount: 1 },
+    { key: "2026-W34", label: "Aug 17", leads: 24, trials: 11, activated: 7, paid: 5, mrr: 2690, churned: 0, eventCount: 1 },
+    { key: "2026-W35", label: "Aug 24", leads: 26, trials: 12, activated: 8, paid: 5, mrr: 2992, churned: 0, eventCount: 1 },
+    { key: "2026-W36", label: "Aug 31", leads: 28, trials: 13, activated: 9, paid: 6, mrr: 4190, churned: 0, eventCount: 1 },
+    { key: "2026-W37", label: "Sep 7", leads: 27, trials: 12, activated: 8, paid: 5, mrr: 3891, churned: 1, eventCount: 1 },
+    { key: "2026-W38", label: "Sep 14", leads: 30, trials: 14, activated: 10, paid: 7, mrr: 4489, churned: 0, eventCount: 1 },
+    { key: "2026-W39", label: "Sep 21", leads: 29, trials: 13, activated: 9, paid: 6, mrr: 4190, churned: 1, eventCount: 1 },
+    { key: "2026-W40", label: "Sep 28", leads: 33, trials: 15, activated: 11, paid: 8, mrr: 4788, churned: 0, eventCount: 1 },
   ],
   channels: [
     { key: "self-serve", name: "Self-serve trial", leads: 1426, trials: 842, paid: 352, mrr: 48290, priorMrr: 42960, color: "#008088" },

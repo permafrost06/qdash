@@ -4,6 +4,7 @@ import { query } from "./_generated/server"
 
 const tableValidator = v.union(
   v.literal("monthlyMetrics"),
+  v.literal("weeklyMetrics"),
   v.literal("channelMetrics"),
   v.literal("customers"),
   v.literal("webhookEvents"),
@@ -20,6 +21,7 @@ export const rows = query({
 
     switch (table) {
       case "monthlyMetrics":
+      case "weeklyMetrics":
         return await ctx.db.query(table).withIndex("by_key").order("desc").paginate(options)
       case "channelMetrics":
         return await ctx.db.query(table).withIndex("by_key").order("asc").paginate(options)

@@ -18,6 +18,10 @@ const monthValidator = v.object({
   key: v.string(), label: v.string(), leads: v.number(), trials: v.number(), activated: v.number(), paid: v.number(), mrr: v.number(), churned: v.number(),
 })
 
+const weekValidator = v.object({
+  key: v.string(), label: v.string(), leads: v.number(), trials: v.number(), activated: v.number(), paid: v.number(), mrr: v.number(), churned: v.number(), eventCount: v.number(),
+})
+
 const channelValidator = v.object({
   key: v.string(), name: v.string(), leads: v.number(), trials: v.number(), paid: v.number(), mrr: v.number(), priorMrr: v.number(), color: v.string(),
 })
@@ -34,15 +38,17 @@ const assertPasscode = (passcode: string) => {
 const validateData = (data: typeof defaultDashboardData) => {
   const numbers = [data.config.conversionTarget, data.config.activeCustomers, data.config.priorActiveCustomers, data.config.churnTarget, data.config.pipelineHealth]
   for (const month of data.months) numbers.push(month.leads, month.trials, month.activated, month.paid, month.mrr, month.churned)
+  for (const week of data.weeks) numbers.push(week.leads, week.trials, week.activated, week.paid, week.mrr, week.churned)
   for (const channel of data.channels) numbers.push(channel.leads, channel.trials, channel.paid, channel.mrr, channel.priorMrr)
   for (const source of data.sources) numbers.push(source.records)
   if (numbers.some((number) => !Number.isFinite(number) || number < 0)) throw new Error("Values must be non-negative numbers")
   if (data.config.conversionTarget > 100 || data.config.churnTarget > 100 || data.config.pipelineHealth > 100) throw new Error("Percentages cannot exceed 100")
   if (data.months.some((month) => month.paid > month.activated || month.activated > month.trials || month.trials > month.leads)) throw new Error("Monthly funnel counts must follow leads ≥ trials ≥ activated ≥ paid")
+  if (data.weeks.some((week) => week.paid > week.activated || week.activated > week.trials || week.trials > week.leads)) throw new Error("Weekly funnel counts must follow leads ≥ trials ≥ activated ≥ paid")
   if (data.channels.some((channel) => channel.paid > channel.trials || channel.trials > channel.leads)) throw new Error("Channel counts must follow leads ≥ trials ≥ paid")
 }
 
-async function replaceTable(ctx: any, table: "monthlyMetrics" | "channelMetrics" | "dataSources", rows: any[]) {
+async function replaceTable(ctx: any, table: "monthlyMetrics" | "weeklyMetrics" | "channelMetrics" | "dataSources", rows: any[]) {
   const existing = await ctx.db.query(table).collect()
   for (const row of existing) await ctx.db.delete(row._id)
   for (const row of rows) await ctx.db.insert(table, row)
@@ -53,6 +59,7 @@ async function writeDashboard(ctx: any, data: typeof defaultDashboardData) {
   for (const config of configs) await ctx.db.delete(config._id)
   await ctx.db.insert("dashboardConfig", { ...data.config, updatedAt: Date.now() })
   await replaceTable(ctx, "monthlyMetrics", data.months)
+  await replaceTable(ctx, "weeklyMetrics", data.weeks)
   await replaceTable(ctx, "channelMetrics", data.channels)
   await replaceTable(ctx, "dataSources", data.sources)
 }
@@ -115,14 +122,16 @@ export const get = query({
   handler: async (ctx) => {
     const config = await ctx.db.query("dashboardConfig").withIndex("by_key", (q) => q.eq("key", "primary")).unique()
     if (!config) return null
-    const [months, channels, sources] = await Promise.all([
+    const [months, weeks, channels, sources] = await Promise.all([
       ctx.db.query("monthlyMetrics").collect(),
+      ctx.db.query("weeklyMetrics").collect(),
       ctx.db.query("channelMetrics").collect(),
       ctx.db.query("dataSources").collect(),
     ])
     return {
       config: { key: "primary" as const, conversionTarget: config.conversionTarget, activeCustomers: config.activeCustomers, priorActiveCustomers: config.priorActiveCustomers, churnTarget: config.churnTarget, insight: config.insight, pipelineHealth: config.pipelineHealth, updatedAt: config.updatedAt },
       months: months.map(({ _id, _creationTime, ...row }) => row).sort((a, b) => a.key.localeCompare(b.key)),
+      weeks: weeks.map(({ _id, _creationTime, ...row }) => ({ ...row, eventCount: row.eventCount ?? 1 })).sort((a, b) => a.key.localeCompare(b.key)),
       channels: channels.map(({ _id, _creationTime, ...row }) => row),
       sources: sources.map(({ _id, _creationTime, ...row }) => row),
     }
@@ -141,7 +150,7 @@ export const seed = mutation({
 })
 
 export const save = mutation({
-  args: { passcode: v.string(), data: v.object({ config: configValidator, months: v.array(monthValidator), channels: v.array(channelValidator), sources: v.array(sourceValidator) }) },
+  args: { passcode: v.string(), data: v.object({ config: configValidator, months: v.array(monthValidator), weeks: v.array(weekValidator), channels: v.array(channelValidator), sources: v.array(sourceValidator) }) },
   handler: async (ctx, { passcode, data }) => {
     assertPasscode(passcode)
     validateData(data)

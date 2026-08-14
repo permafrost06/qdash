@@ -68,28 +68,28 @@ const metricMeta: Record<
   },
   mrr: {
     name: "Monthly recurring revenue",
-    description: "Recurring subscription value active at the end of each calendar month, excluding one-time payments.",
+    description: "Recurring subscription value active at the end of each week, excluding one-time payments.",
     formula: "SUM(active_subscription_monthly_amount)",
     sources: "Stripe subscriptions",
     format: (value) => money.format(value),
   },
   churn: {
     name: "Customer churn",
-    description: "Share of active paid accounts that cancelled during the month.",
+    description: "Share of active paid accounts that cancelled during the week.",
     formula: "COUNT(churned_account_id) / opening_active_accounts",
     sources: "Stripe subscriptions + normalized accounts",
     format: (value) => `${value.toFixed(1)}%`,
   },
   activeCustomers: {
     name: "Active customers",
-    description: "Number of customer accounts with an active paid subscription at the end of the month.",
+    description: "Number of customer accounts with an active paid subscription at the end of the week.",
     formula: "COUNT(DISTINCT account_id WHERE subscription_status = 'active')",
     sources: "Stripe subscriptions + normalized accounts",
     format: (value) => integer.format(value),
   },
   trials: {
     name: "New trials",
-    description: "Number of distinct customer accounts that started a trial during the month.",
+    description: "Number of distinct customer accounts that started a trial during the week.",
     formula: "COUNT(DISTINCT account_id WHERE trial_started_at IS NOT NULL)",
     sources: "Product trials",
     format: (value) => integer.format(value),
@@ -122,37 +122,38 @@ export function WorkspaceView({
   events: WebhookEvent[];
 }) {
   const [metric, setMetric] = useState<MetricKey>("conversion");
-  const [range, setRange] = useState<"6" | "12">("6");
   const [sourceFilter, setSourceFilter] = useState<"all" | WebhookEvent["source"]>("all");
   const [expandedEvent, setExpandedEvent] = useState<string | null>(null);
 
   if (view === "kpis") {
-    const latest = dashboard.months.at(-1)!;
-    const months = range === "6" ? dashboard.months.slice(-6) : dashboard.months;
-    const activeByMonth = dashboard.months.map((_, index) => {
-      const distance = dashboard.months.length - 1 - index;
-      if (distance === 0) return dashboard.config.activeCustomers;
-      return Math.max(1, dashboard.config.priorActiveCustomers - (distance - 1) * 75);
-    });
-    const chartData = months.map((month) => {
-      const fullIndex = dashboard.months.findIndex((item) => item.key === month.key);
+    const weeks = dashboard.weeks.filter((week) => week.eventCount > 0);
+    const latest = weeks.at(-1) ?? dashboard.weeks[0]!;
+    const activeByWeek = weeks.map((_, index) =>
+      weeks.slice(0, index + 1).reduce((sum, item) => sum + item.paid - item.churned, 0),
+    );
+    let runningTrials = 0;
+    let runningPaid = 0;
+    const chartData = weeks.map((week, index) => {
+      runningTrials += week.trials;
+      runningPaid += week.paid;
       return {
-        month: month.label,
-        conversion: (month.paid / Math.max(month.trials, 1)) * 100,
-        mrr: month.mrr,
-        churn: (month.churned / Math.max(activeByMonth[fullIndex], 1)) * 100,
-        activeCustomers: activeByMonth[fullIndex],
-        trials: month.trials,
-        arpu: month.mrr / Math.max(activeByMonth[fullIndex], 1),
+        week: week.label,
+        conversion: (runningPaid / Math.max(runningTrials, 1)) * 100,
+        mrr: week.mrr,
+        churn: (week.churned / Math.max(activeByWeek[index] + week.churned, 1)) * 100,
+        activeCustomers: activeByWeek[index],
+        trials: week.trials,
+        arpu: week.mrr / Math.max(activeByWeek[index], 1),
       };
     });
+    const activeCustomers = activeByWeek.at(-1) ?? 0;
     const latestValue: Record<MetricKey, number> = {
-      conversion: (latest.paid / Math.max(latest.trials, 1)) * 100,
+      conversion: (runningPaid / Math.max(runningTrials, 1)) * 100,
       mrr: latest.mrr,
-      churn: (latest.churned / Math.max(dashboard.config.activeCustomers, 1)) * 100,
-      activeCustomers: dashboard.config.activeCustomers,
+      churn: (latest.churned / Math.max(activeCustomers + latest.churned, 1)) * 100,
+      activeCustomers,
       trials: latest.trials,
-      arpu: latest.mrr / Math.max(dashboard.config.activeCustomers, 1),
+      arpu: latest.mrr / Math.max(activeCustomers, 1),
     };
     const meta = metricMeta[metric];
 
@@ -189,14 +190,7 @@ export function WorkspaceView({
                   <h2 className="mt-1 text-base font-bold">{meta.name}</h2>
                   <div className="mt-3 text-[32px] font-bold tracking-[-.05em] text-[#142737]">{meta.format(latestValue[metric])}</div>
                 </div>
-                <select
-                  value={range}
-                  onChange={(event) => setRange(event.target.value as "6" | "12")}
-                  className="h-9 rounded-lg border border-[#d8dad5] bg-white px-3 text-[11px] font-semibold outline-none focus:border-[#008088]"
-                >
-                  <option value="6">Last 6 months</option>
-                  <option value="12">Last 12 months</option>
-                </select>
+                <span className="rounded-lg border border-[#d8dad5] bg-[#f8f8f5] px-3 py-2 text-[10px] font-semibold text-[#66737a]">14-week scenario</span>
               </div>
               <div className="mt-4 h-[300px]">
                 <ResponsiveContainer width="100%" height="100%">
@@ -208,7 +202,7 @@ export function WorkspaceView({
                       </linearGradient>
                     </defs>
                     <CartesianGrid stroke="#ecece8" vertical={false} />
-                    <XAxis dataKey="month" axisLine={false} tickLine={false} dy={8} />
+                    <XAxis dataKey="week" axisLine={false} tickLine={false} dy={8} interval="preserveStartEnd" />
                     <YAxis
                       axisLine={false}
                       tickLine={false}
@@ -229,6 +223,7 @@ export function WorkspaceView({
                       stroke="#008088"
                       fill="url(#metricFill)"
                       strokeWidth={2.5}
+                      dot={{ r: 3, fill: "#008088", stroke: "#fff", strokeWidth: 2 }}
                     />
                   </AreaChart>
                 </ResponsiveContainer>
@@ -256,7 +251,7 @@ export function WorkspaceView({
                   </div>
                   <div className="flex justify-between gap-4 border-b border-[#eeeeea] pb-3">
                     <dt className="text-[#8a9195]">Time grain</dt>
-                    <dd className="font-semibold">Calendar month</dd>
+                    <dd className="font-semibold">Calendar week</dd>
                   </div>
                   <div className="flex justify-between gap-4">
                     <dt className="text-[#8a9195]">Refresh</dt>
