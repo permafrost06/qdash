@@ -104,7 +104,7 @@ export default defineSchema({
   mockStream: defineTable({
     key: v.string(),
     running: v.boolean(),
-    scenario: v.union(v.literal("growth"), v.literal("lifecycle"), v.literal("churn-risk")),
+    scenario: v.union(v.literal("growth"), v.literal("lifecycle"), v.literal("churn-risk"), v.literal("funnel-leak"), v.literal("churn-spike"), v.literal("win-back")),
     intervalMs: v.number(),
     generation: v.number(),
     expiresAt: v.optional(v.number()),

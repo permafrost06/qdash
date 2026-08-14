@@ -14,7 +14,7 @@ Vite binds to `0.0.0.0`. Webhook simulation runs in Convex actions, so the Webho
 
 ## Demo Controls
 
-- **Webhook Lab** emits individual events, lifecycle scenarios, or a durable scheduled stream with Convex actions.
+- **Webhook Lab** replays four deterministic 14-week scenarios: Growth, Funnel Leak, Churn Spike, and Recovery / Win-back.
 - The default development passcode in this workspace is `qdash-demo`. Change it before sharing a deployment.
 
 Mock events are delivered over HTTP to `/webhooks/stripe`, `/webhooks/ghl`, and `/webhooks/admin`. Convex stores the raw event ledger, deduplicates provider event IDs, normalizes investor-account state, and updates dashboard aggregates reactively.

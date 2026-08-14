@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useAction, useMutation, useQuery } from "convex/react";
 import { CircleStop, LoaderCircle, LockKeyhole, Play, X } from "lucide-react";
 import { api } from "../../convex/_generated/api";
@@ -8,7 +8,20 @@ type Status = {
   running: boolean;
   progress: number;
   total: number;
+  scenario: string;
 };
+
+type ReplayScenario = "growth" | "funnel-leak" | "churn-spike" | "win-back";
+
+const scenarios: Array<{ value: ReplayScenario; label: string }> = [
+  { value: "growth", label: "Growth" },
+  { value: "funnel-leak", label: "Funnel Leak" },
+  { value: "churn-spike", label: "Churn Spike" },
+  { value: "win-back", label: "Recovery / Win-back" },
+];
+
+const isReplayScenario = (scenario: string): scenario is ReplayScenario =>
+  scenarios.some((option) => option.value === scenario);
 
 export function DemoDataControls({
   passcode,
@@ -24,17 +37,23 @@ export function DemoDataControls({
   const [passcodeOpen, setPasscodeOpen] = useState(false);
   const [passcodeInput, setPasscodeInput] = useState("");
   const [pendingAction, setPendingAction] = useState<"play" | "stop">("play");
+  const [scenario, setScenario] = useState<ReplayScenario>("growth");
   const [authenticating, setAuthenticating] = useState(false);
   const [busy, setBusy] = useState(false);
   const [stopping, setStopping] = useState(false);
   const status = useQuery(api.mockWebhooks.status, {}) as Status | undefined;
-  const replayGrowthScenario = useAction(api.mockWebhooks.replayGrowthScenario);
+  const replayScenario = useAction(api.mockWebhooks.replayScenario);
   const stopStream = useMutation(api.mockWebhooks.stopStream);
+  const scenarioLabel = scenarios.find((option) => option.value === scenario)?.label ?? "scenario";
+
+  useEffect(() => {
+    if (status?.running && isReplayScenario(status.scenario)) setScenario(status.scenario);
+  }, [status?.running, status?.scenario]);
 
   const replay = async (controlPasscode: string) => {
     setBusy(true);
     try {
-      await replayGrowthScenario({ passcode: controlPasscode });
+      await replayScenario({ passcode: controlPasscode, scenario });
     } catch (error) {
       const errorMessage =
         error instanceof Error
@@ -114,9 +133,13 @@ export function DemoDataControls({
           <select
             id="scenario-select"
             className="h-9 min-w-0 flex-1 appearance-none rounded-lg border border-[#d8dad5] bg-white px-3 text-[11px] font-semibold text-[#304652] outline-none focus:border-[#008088] sm:w-56 sm:flex-none"
-            defaultValue="growth"
+            value={scenario}
+            disabled={busy || stopping || status?.running}
+            onChange={(event) => setScenario(event.target.value as ReplayScenario)}
           >
-            <option value="growth">Growth</option>
+            {scenarios.map((option) => (
+              <option key={option.value} value={option.value}>{option.label}</option>
+            ))}
           </select>
 
           <Button
@@ -154,7 +177,7 @@ export function DemoDataControls({
                   Enter passcode to {pendingAction}
                 </div>
                 <p className="mt-1 text-[10px] text-[#7a8287]">
-                  The growth scenario will{" "}
+                  The {scenarioLabel} scenario will{" "}
                   {pendingAction === "stop" ? "stop" : "start"} after
                   verification.
                 </p>

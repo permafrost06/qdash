@@ -503,7 +503,7 @@ export default function App() {
                 </span>
                 <div className="ml-auto flex h-9 items-center gap-2 rounded-lg border border-[#d8dad5] bg-white px-3 text-[11px] font-semibold text-[#53636c]">
                   <CalendarDays className="size-4 text-[#008088]" />
-                  14-week growth replay
+                  14-week scenario replay
                 </div>
               </section>
 

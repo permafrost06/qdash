@@ -4,8 +4,10 @@ import { action, internalAction, internalMutation, internalQuery, mutation, quer
 
 const kindValidator = v.union(v.literal("lead"), v.literal("trial"), v.literal("activation"), v.literal("subscription"), v.literal("payment"), v.literal("cancellation"))
 const scenarioValidator = v.union(v.literal("growth"), v.literal("lifecycle"), v.literal("churn-risk"))
+const replayScenarioValidator = v.union(v.literal("growth"), v.literal("funnel-leak"), v.literal("churn-spike"), v.literal("win-back"))
 type EventKind = "lead" | "trial" | "activation" | "subscription" | "payment" | "cancellation"
 type Scenario = "growth" | "lifecycle" | "churn-risk"
+type ReplayScenario = "growth" | "funnel-leak" | "churn-spike" | "win-back"
 type Source = "stripe" | "ghl" | "admin"
 
 const eventTypes: Record<EventKind, { source: Source; type: string }> = {
@@ -142,12 +144,92 @@ export const emitScenario = action({
   },
 })
 
-export const replayGrowthScenario = action({
-  args: { passcode: v.string() },
-  handler: async (ctx, { passcode }) => {
-    authorize(passcode)
-    await ctx.runMutation(internal.mockWebhooks.prepareGrowthReplay, {})
-    const customers = [
+type ReplayCohort = {
+  customerId: string
+  channelKey: string
+  mrr: number
+  startWeek: number
+  leads: number
+  trials: number
+  activated: number
+  paid: number
+}
+
+type PlannedEvent = { kind: EventKind; context: EventContext; weekIndex: number }
+
+const replayDetails: Record<ReplayScenario, { conversionTarget: number; churnTarget: number; insight: string }> = {
+  growth: {
+    conversionTarget: 34,
+    churnTarget: 3,
+    insight: "Fourteen weeks of cohort activity show healthy growth with realistic conversion and revenue variation.",
+  },
+  "funnel-leak": {
+    conversionTarget: 34,
+    churnTarget: 3,
+    insight: "Trial volume is rising, but recent cohorts are failing to activate and convert into paid subscriptions.",
+  },
+  "churn-spike": {
+    conversionTarget: 34,
+    churnTarget: 3,
+    insight: "A late cluster of cancellations is eroding active customers and recurring revenue despite a healthy acquisition funnel.",
+  },
+  "win-back": {
+    conversionTarget: 34,
+    churnTarget: 3,
+    insight: "Targeted recovery activity is returning recently churned accounts to paid plans and restoring recurring revenue.",
+  },
+}
+
+function addEvent(plan: PlannedEvent[], cohort: ReplayCohort, kind: EventKind, weekIndex: number, count: number, mrr = cohort.mrr) {
+  if (count <= 0) return
+  const week = replayWeeks[weekIndex]
+  if (!week) throw new Error(`Scenario event falls outside the replay window: week ${weekIndex}`)
+  plan.push({ kind, weekIndex, context: { customerId: cohort.customerId, channelKey: cohort.channelKey, mrr, count, monthKey: week.monthKey, weekKey: week.key } })
+}
+
+function addLifecycle(plan: PlannedEvent[], cohort: ReplayCohort) {
+  addEvent(plan, cohort, "lead", cohort.startWeek, cohort.leads)
+  addEvent(plan, cohort, "trial", cohort.startWeek, cohort.trials)
+  addEvent(plan, cohort, "activation", cohort.startWeek + 1, cohort.activated)
+  addEvent(plan, cohort, "subscription", cohort.startWeek + 3, cohort.paid)
+  addEvent(plan, cohort, "payment", cohort.startWeek + 3, cohort.paid)
+}
+
+function buildReplayPlan(scenario: ReplayScenario) {
+  const plan: PlannedEvent[] = []
+  let cohorts: ReplayCohort[]
+
+  if (scenario === "funnel-leak") {
+    cohorts = [
+      { customerId: customerId(), channelKey: "partners", mrr: 1196, startWeek: 0, leads: 20, trials: 10, activated: 7, paid: 4 },
+      { customerId: customerId(), channelKey: "sales-demo", mrr: 1196, startWeek: 1, leads: 24, trials: 12, activated: 8, paid: 4 },
+      { customerId: customerId(), channelKey: "self-serve", mrr: 897, startWeek: 2, leads: 28, trials: 14, activated: 8, paid: 3 },
+      { customerId: customerId(), channelKey: "organic", mrr: 598, startWeek: 3, leads: 34, trials: 18, activated: 8, paid: 2 },
+      { customerId: customerId(), channelKey: "self-serve", mrr: 598, startWeek: 5, leads: 40, trials: 22, activated: 7, paid: 2 },
+      { customerId: customerId(), channelKey: "organic", mrr: 299, startWeek: 7, leads: 46, trials: 26, activated: 6, paid: 1 },
+      { customerId: customerId(), channelKey: "self-serve", mrr: 299, startWeek: 9, leads: 52, trials: 30, activated: 5, paid: 1 },
+      { customerId: customerId(), channelKey: "organic", mrr: 0, startWeek: 12, leads: 58, trials: 34, activated: 4, paid: 0 },
+    ]
+  } else if (scenario === "churn-spike") {
+    cohorts = [
+      { customerId: customerId(), channelKey: "self-serve", mrr: 1196, startWeek: 0, leads: 24, trials: 12, activated: 8, paid: 4 },
+      { customerId: customerId(), channelKey: "partners", mrr: 1196, startWeek: 1, leads: 28, trials: 14, activated: 9, paid: 4 },
+      { customerId: customerId(), channelKey: "sales-demo", mrr: 1495, startWeek: 2, leads: 30, trials: 15, activated: 10, paid: 5 },
+      { customerId: customerId(), channelKey: "partners", mrr: 2396, startWeek: 3, leads: 36, trials: 18, activated: 12, paid: 4 },
+      { customerId: customerId(), channelKey: "organic", mrr: 897, startWeek: 4, leads: 32, trials: 16, activated: 10, paid: 3 },
+      { customerId: customerId(), channelKey: "self-serve", mrr: 1196, startWeek: 5, leads: 38, trials: 19, activated: 12, paid: 4 },
+    ]
+  } else if (scenario === "win-back") {
+    cohorts = [
+      { customerId: customerId(), channelKey: "self-serve", mrr: 897, startWeek: 0, leads: 18, trials: 8, activated: 6, paid: 3 },
+      { customerId: customerId(), channelKey: "partners", mrr: 1196, startWeek: 1, leads: 22, trials: 10, activated: 7, paid: 4 },
+      { customerId: customerId(), channelKey: "sales-demo", mrr: 1198, startWeek: 2, leads: 20, trials: 9, activated: 6, paid: 2 },
+      { customerId: customerId(), channelKey: "self-serve", mrr: 897, startWeek: 3, leads: 24, trials: 11, activated: 7, paid: 3 },
+      { customerId: customerId(), channelKey: "organic", mrr: 598, startWeek: 5, leads: 26, trials: 12, activated: 7, paid: 2 },
+      { customerId: customerId(), channelKey: "partners", mrr: 1495, startWeek: 7, leads: 30, trials: 14, activated: 9, paid: 5 },
+    ]
+  } else {
+    cohorts = [
       { customerId: customerId(), channelKey: "self-serve", mrr: 897, startWeek: 0, leads: 24, trials: 12, activated: 8, paid: 3 },
       { customerId: customerId(), channelKey: "partners", mrr: 1196, startWeek: 1, leads: 28, trials: 14, activated: 9, paid: 4 },
       { customerId: customerId(), channelKey: "self-serve", mrr: 897, startWeek: 2, leads: 26, trials: 13, activated: 8, paid: 3 },
@@ -157,32 +239,44 @@ export const replayGrowthScenario = action({
       { customerId: customerId(), channelKey: "organic", mrr: 1495, startWeek: 9, leads: 34, trials: 17, activated: 11, paid: 5 },
       { customerId: customerId(), channelKey: "partners", mrr: 2093, startWeek: 10, leads: 40, trials: 20, activated: 13, paid: 7 },
     ]
-    const lifecycle: Array<{ kind: EventKind; offset: number }> = [
-      { kind: "lead", offset: 0 },
-      { kind: "trial", offset: 0 },
-      { kind: "activation", offset: 1 },
-      { kind: "subscription", offset: 3 },
-      { kind: "payment", offset: 0 },
+  }
+
+  for (const cohort of cohorts) addLifecycle(plan, cohort)
+
+  if (scenario === "growth") {
+    addEvent(plan, cohorts[0], "cancellation", 4, 2, 598)
+    addEvent(plan, cohorts[1], "cancellation", 6, 1, 299)
+    addEvent(plan, cohorts[2], "cancellation", 8, 1, 299)
+  } else if (scenario === "churn-spike") {
+    addEvent(plan, cohorts[0], "cancellation", 9, 1, 299)
+    addEvent(plan, cohorts[1], "cancellation", 10, 2, 598)
+    addEvent(plan, cohorts[2], "cancellation", 11, 3, 897)
+    addEvent(plan, cohorts[3], "cancellation", 12, 2, 1198)
+    addEvent(plan, cohorts[4], "cancellation", 13, 3, 897)
+  } else if (scenario === "win-back") {
+    const recoveries = [
+      { cohort: cohorts[0], churnWeek: 7, recoveryWeek: 10, count: 2, mrr: 598 },
+      { cohort: cohorts[1], churnWeek: 8, recoveryWeek: 12, count: 2, mrr: 598 },
+      { cohort: cohorts[2], churnWeek: 9, recoveryWeek: 13, count: 1, mrr: 599 },
     ]
-    const plan: Array<{ kind: EventKind; context: EventContext; weekIndex: number }> = customers.flatMap((customer) =>
-      lifecycle.map(({ kind, offset }) => {
-        const weekIndex = customer.startWeek + offset
-        const week = replayWeeks[weekIndex]
-        const count = kind === "lead" ? customer.leads : kind === "trial" ? customer.trials : kind === "activation" ? customer.activated : customer.paid
-        return { kind, weekIndex, context: { customerId: customer.customerId, channelKey: customer.channelKey, mrr: customer.mrr, count, monthKey: week.monthKey, weekKey: week.key } }
-      }),
-    )
-    for (const { customer, weekIndex, count, mrr } of [
-      { customer: customers[0], weekIndex: 4, count: 2, mrr: 598 },
-      { customer: customers[1], weekIndex: 6, count: 1, mrr: 299 },
-      { customer: customers[2], weekIndex: 8, count: 1, mrr: 299 },
-    ]) {
-      const week = replayWeeks[weekIndex]
-      plan.push({ kind: "cancellation", weekIndex, context: { customerId: customer.customerId, channelKey: customer.channelKey, mrr, count, monthKey: week.monthKey, weekKey: week.key } })
+    for (const recovery of recoveries) {
+      addEvent(plan, recovery.cohort, "cancellation", recovery.churnWeek, recovery.count, recovery.mrr)
+      addEvent(plan, recovery.cohort, "subscription", recovery.recoveryWeek, recovery.count, recovery.mrr)
+      addEvent(plan, recovery.cohort, "payment", recovery.recoveryWeek, recovery.count, recovery.mrr)
     }
-    plan.sort((a, b) => a.weekIndex - b.weekIndex)
+  }
+
+  return { plan: plan.sort((a, b) => a.weekIndex - b.weekIndex), customers: cohorts.length }
+}
+
+export const replayScenario = action({
+  args: { passcode: v.string(), scenario: replayScenarioValidator },
+  handler: async (ctx, { passcode, scenario }) => {
+    authorize(passcode)
+    await ctx.runMutation(internal.mockWebhooks.prepareScenarioReplay, { scenario })
+    const { plan, customers } = buildReplayPlan(scenario)
     const generation = Date.now()
-    await ctx.runMutation(internal.mockWebhooks.beginGrowthReplay, { generation, total: plan.length })
+    await ctx.runMutation(internal.mockWebhooks.beginScenarioReplay, { generation, scenario, total: plan.length })
     const deliveries = []
     let stopped = false
 
@@ -198,7 +292,7 @@ export const replayGrowthScenario = action({
         if (index < plan.length - 1) await new Promise((resolve) => setTimeout(resolve, replayDeliveryGapMs))
       }
     } finally {
-      await ctx.runMutation(internal.mockWebhooks.finishGrowthReplay, { generation })
+      await ctx.runMutation(internal.mockWebhooks.finishScenarioReplay, { generation })
     }
 
     return {
@@ -206,15 +300,15 @@ export const replayGrowthScenario = action({
       total: plan.length,
       failed: deliveries.filter((delivery) => delivery.status === "failed").length,
       weeks: replayWeeks.length,
-      customers: customers.length,
+      customers,
       stopped,
     }
   },
 })
 
-export const prepareGrowthReplay = internalMutation({
-  args: {},
-  handler: async (ctx) => {
+export const prepareScenarioReplay = internalMutation({
+  args: { scenario: replayScenarioValidator },
+  handler: async (ctx, { scenario }) => {
     for (const table of ["webhookEventPayloads", "webhookEvents", "mockDeliveries", "mockStream", "customers", "monthlyMetrics", "weeklyMetrics", "channelMetrics", "dataSources", "dashboardConfig"] as const) {
       for (const row of await ctx.db.query(table).collect()) await ctx.db.delete(row._id)
     }
@@ -222,11 +316,11 @@ export const prepareGrowthReplay = internalMutation({
     const now = Date.now()
     await ctx.db.insert("dashboardConfig", {
       key: "primary",
-      conversionTarget: 34,
+      conversionTarget: replayDetails[scenario].conversionTarget,
       activeCustomers: 0,
       priorActiveCustomers: 0,
-      churnTarget: 3,
-      insight: "Fourteen weeks of cohort activity show healthy growth with realistic conversion and revenue variation.",
+      churnTarget: replayDetails[scenario].churnTarget,
+      insight: replayDetails[scenario].insight,
       pipelineHealth: 100,
       updatedAt: now,
     })
@@ -247,10 +341,10 @@ export const prepareGrowthReplay = internalMutation({
   },
 })
 
-export const beginGrowthReplay = internalMutation({
-  args: { generation: v.number(), total: v.number() },
-  handler: async (ctx, { generation, total }) => {
-    await ctx.db.insert("mockStream", { key: "primary", running: true, scenario: "growth", intervalMs: replayDeliveryGapMs, generation, progress: 0, total, expiresAt: generation + streamLifetimeMs })
+export const beginScenarioReplay = internalMutation({
+  args: { generation: v.number(), scenario: replayScenarioValidator, total: v.number() },
+  handler: async (ctx, { generation, scenario, total }) => {
+    await ctx.db.insert("mockStream", { key: "primary", running: true, scenario, intervalMs: replayDeliveryGapMs, generation, progress: 0, total, expiresAt: generation + streamLifetimeMs })
   },
 })
 
@@ -262,7 +356,7 @@ export const markReplayProgress = internalMutation({
   },
 })
 
-export const finishGrowthReplay = internalMutation({
+export const finishScenarioReplay = internalMutation({
   args: { generation: v.number() },
   handler: async (ctx, { generation }) => {
     const stream = await ctx.db.query("mockStream").withIndex("by_key", (q) => q.eq("key", "primary")).unique()
@@ -346,6 +440,7 @@ export const runScheduled = internalAction({
       await ctx.runMutation(internal.mockWebhooks.stopExpiredStream, { generation })
       return
     }
+    if (stream.scenario !== "growth" && stream.scenario !== "lifecycle" && stream.scenario !== "churn-risk") return
     await runScenario(ctx, stream.scenario)
     await ctx.runMutation(internal.mockWebhooks.markRun, { generation })
     const current = await ctx.runQuery(internal.mockWebhooks.getStream, {})
