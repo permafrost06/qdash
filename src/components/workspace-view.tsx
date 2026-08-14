@@ -16,7 +16,7 @@ import type { Id } from "../../convex/_generated/dataModel";
 import { Badge } from "./ui/badge";
 import { cn } from "../lib/utils";
 
-export type View = "overview" | "customers" | "kpis" | "sources";
+export type View = "overview" | "customers" | "kpis" | "sources" | "tables";
 
 type WebhookEvent = {
   _id: Id<"webhookEvents">;

@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   Menu,
   ScanSearch,
+  Table2,
   X,
 } from "lucide-react";
 import { useState } from "react";
@@ -25,6 +26,7 @@ import {
 import { api } from "../convex/_generated/api";
 import { WorkspaceView, type View } from "./components/workspace-view";
 import { CustomerInspector } from "./components/customer-inspector";
+import { TableView } from "./components/table-view";
 import { Button } from "./components/ui/button";
 import { cn } from "./lib/utils";
 
@@ -33,6 +35,7 @@ const navItems = [
   { id: "customers" as const, name: "Customers", icon: ScanSearch },
   { id: "kpis" as const, name: "KPI Explorer", icon: Gauge },
   { id: "sources" as const, name: "Data sources", icon: Database },
+  { id: "tables" as const, name: "Table view", icon: Table2 },
 ];
 
 const viewTitles: Record<View, string> = {
@@ -40,6 +43,7 @@ const viewTitles: Record<View, string> = {
   customers: "Customers",
   kpis: "KPI Explorer",
   sources: "Data sources",
+  tables: "Table view",
 };
 
 type Range = "6 months" | "12 months";
@@ -460,6 +464,8 @@ export default function App() {
             </>
           ) : activeView === "customers" ? (
             <CustomerInspector />
+          ) : activeView === "tables" ? (
+            <TableView />
           ) : (
             <WorkspaceView
               view={activeView}

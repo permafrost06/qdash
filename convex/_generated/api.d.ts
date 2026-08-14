@@ -11,6 +11,7 @@
 import type * as dashboard from "../dashboard.js";
 import type * as http from "../http.js";
 import type * as mockWebhooks from "../mockWebhooks.js";
+import type * as tableView from "../tableView.js";
 import type * as webhooks from "../webhooks.js";
 
 import type {
@@ -23,6 +24,7 @@ declare const fullApi: ApiFromModules<{
   dashboard: typeof dashboard;
   http: typeof http;
   mockWebhooks: typeof mockWebhooks;
+  tableView: typeof tableView;
   webhooks: typeof webhooks;
 }>;
 
