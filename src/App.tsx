@@ -26,7 +26,7 @@ import {
   YAxis,
 } from "recharts";
 import { api } from "../convex/_generated/api";
-import { WorkspaceView, type View } from "./components/workspace-view";
+import { WebhookEventRow, WorkspaceView, type View } from "./components/workspace-view";
 import { CustomerInspector } from "./components/customer-inspector";
 import { TableView } from "./components/table-view";
 import { Button } from "./components/ui/button";
@@ -285,6 +285,7 @@ function DemoAccessGate({
 export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [activeView, setActiveView] = useState<View>(viewFromHash);
+  const [expandedWebhook, setExpandedWebhook] = useState<string | null>(null);
   const savedPasscode = localStorage.getItem(passcodeStorageKey);
   const [authenticatedPasscode, setAuthenticatedPasscode] = useState<string | null>(null);
   const [checkingPasscode, setCheckingPasscode] = useState(Boolean(savedPasscode));
@@ -717,35 +718,12 @@ export default function App() {
                 </div>
                 <div className="divide-y divide-[#eeeeea]">
                   {recentEvents.slice(0, 8).map((event) => (
-                    <div
+                    <WebhookEventRow
                       key={event._id}
-                      className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 text-[10px] sm:grid-cols-[minmax(0,1fr)_140px_90px_100px] sm:px-5"
-                    >
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        <span
-                          className={cn(
-                            "size-1.5 shrink-0 rounded-full",
-                            event.status === "processed" ? "bg-[#36ad73]" : "bg-[#d65e44]",
-                          )}
-                        />
-                        <div className="min-w-0">
-                          <div className="truncate font-bold text-[#263b48]">{event.type}</div>
-                          <div className="mt-0.5 text-[9px] capitalize text-[#92989c] sm:hidden">
-                            {event.status}
-                          </div>
-                        </div>
-                      </div>
-                      <span className="hidden truncate font-semibold text-[#657078] sm:block">
-                        {dashboard.sources.find((source) => source.key === event.source)?.name ?? event.source}
-                      </span>
-                      <span className="hidden capitalize text-[#657078] sm:block">{event.status}</span>
-                      <div className="text-right text-[#92989c]">
-                        <span className="block max-w-28 truncate font-semibold text-[#657078] sm:hidden">
-                          {dashboard.sources.find((source) => source.key === event.source)?.name ?? event.source}
-                        </span>
-                        <time className="mt-0.5 block">{elapsed(event.receivedAt)}</time>
-                      </div>
-                    </div>
+                      event={event}
+                      expanded={expandedWebhook === event._id}
+                      onToggle={() => setExpandedWebhook(expandedWebhook === event._id ? null : event._id)}
+                    />
                   ))}
                   {!recentEvents.length && (
                     <p className="px-4 py-5 text-[10px] text-[#91979a] sm:px-5">
