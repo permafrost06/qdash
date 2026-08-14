@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useAction, useMutation, useQuery } from "convex/react";
-import { Activity, CircleStop, Play, Radio, Send, X } from "lucide-react";
+import { Activity, CircleStop, Play, Radio, Send } from "lucide-react";
 import { api } from "../../convex/_generated/api";
 import { Button } from "./ui/button";
 import { cn } from "../lib/utils";
@@ -25,12 +25,8 @@ type Status = {
 };
 
 export function WebhookLab({
-  open,
-  onClose,
   receivedEvents,
 }: {
-  open: boolean;
-  onClose: () => void;
   receivedEvents: Array<{
     _id: string;
     source: string;
@@ -47,7 +43,7 @@ export function WebhookLab({
   const [busy, setBusy] = useState(false);
   const status = useQuery(
     api.mockWebhooks.status,
-    open && connectedPasscode ? { passcode: connectedPasscode } : "skip",
+    connectedPasscode ? { passcode: connectedPasscode } : "skip",
   ) as Status | undefined;
   const emit = useAction(api.mockWebhooks.emit);
   const emitScenario = useAction(api.mockWebhooks.emitScenario);
@@ -73,8 +69,6 @@ export function WebhookLab({
       setBusy(false);
     }
   };
-  if (!open) return null;
-
   const run = async (operation: () => Promise<unknown>) => {
     if (!connectedPasscode)
       return setMessage("Connect with the control passcode first.");
@@ -94,14 +88,9 @@ export function WebhookLab({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-[70] flex justify-end bg-[#0d1924]/45 backdrop-blur-sm"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Webhook Lab"
-    >
-      <div className="fine-scrollbar h-full w-full max-w-[680px] overflow-y-auto bg-[#f4f3ef] shadow-2xl">
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[#dcdcd6] bg-white/95 px-5 py-4 backdrop-blur">
+    <main className="min-h-screen bg-[#f4f3ef]">
+      <div className="min-h-screen w-full">
+        <div className="sticky top-0 z-10 border-b border-[#dcdcd6] bg-white/95 px-5 py-4 backdrop-blur">
           <div>
             <div className="flex items-center gap-2">
               <Radio className="size-4 text-[#008088]" />
@@ -111,9 +100,6 @@ export function WebhookLab({
               Simulate GHL, REsimpli product, and Stripe account lifecycle events.
             </p>
           </div>
-          <Button variant="ghost" size="icon" onClick={onClose}>
-            <X className="size-4" />
-          </Button>
         </div>
         <div className="space-y-4 p-5">
           <div className="rounded-xl border border-[#deded8] bg-white p-4">
@@ -338,6 +324,6 @@ export function WebhookLab({
           </div>
         </div>
       </div>
-    </div>
+    </main>
   );
 }
