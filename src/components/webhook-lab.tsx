@@ -122,14 +122,20 @@ export function DemoDataControls({
 
   return (
     <div className="w-full border-t border-[#dcddd8]">
-      <div className="relative mx-auto flex w-full max-w-[1320px] flex-col items-stretch gap-1 px-4 py-2 sm:flex-row sm:items-center sm:justify-center sm:gap-3 sm:px-6 xl:px-8">
-        <label
-          htmlFor="scenario-select"
-          className="pl-1 text-[10px] font-bold uppercase tracking-[.1em] text-[#7a8287] sm:pl-0 sm:text-[10px] sm:tracking-[.08em]"
-        >
-          Scenario
-        </label>
+      <div className="relative mx-auto flex w-full max-w-[1320px] flex-col items-stretch gap-1 px-4 py-2 sm:items-center sm:gap-3 sm:px-6 lg:flex-row lg:justify-between xl:px-8">
+        <div className="sm:text-center lg:text-left">
+          <div className="hidden text-[11px] font-bold text-[#304652] sm:block">Scenario runner</div>
+          <p className="text-[11px] leading-4 text-[#7a8287] sm:mt-0.5 sm:text-[10px]">
+            Replay 14 weeks of customer activity and watch the dashboard update live.
+          </p>
+        </div>
         <div className="flex w-full items-center gap-2 sm:w-auto sm:gap-3">
+          <label
+            htmlFor="scenario-select"
+            className="shrink-0 text-[10px] font-bold uppercase tracking-[.1em] text-[#7a8287] sm:tracking-[.08em]"
+          >
+            Scenario
+          </label>
           <select
             id="scenario-select"
             className="h-9 min-w-0 flex-1 appearance-none rounded-lg border border-[#d8dad5] bg-white px-3 text-[11px] font-semibold text-[#304652] outline-none focus:border-[#008088] sm:w-56 sm:flex-none"
