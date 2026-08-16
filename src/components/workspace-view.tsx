@@ -166,6 +166,152 @@ LIMIT 1`,
   },
 };
 
+function metricChartData(dashboard: EditableDashboardData) {
+  const weeks = dashboard.weeks.filter((week) => week.eventCount > 0);
+  const activeByWeek = weeks.map((_, index) =>
+    weeks.slice(0, index + 1).reduce((sum, item) => sum + item.paid - item.churned, 0),
+  );
+  let runningTrials = 0;
+  let runningPaid = 0;
+
+  return weeks.map((week, index) => {
+    runningTrials += week.trials;
+    runningPaid += week.paid;
+    return {
+      week: week.label,
+      conversion: (runningPaid / Math.max(runningTrials, 1)) * 100,
+      mrr: week.mrr,
+      churn: (week.churned / Math.max(activeByWeek[index] + week.churned, 1)) * 100,
+      activeCustomers: activeByWeek[index],
+      trials: week.trials,
+      arpu: week.mrr / Math.max(activeByWeek[index], 1),
+    };
+  });
+}
+
+function MetricAxis({ metric, hidden = false }: { metric: MetricKey; hidden?: boolean }) {
+  return (
+    <YAxis
+      yAxisId={metric}
+      hide={hidden}
+      axisLine={false}
+      tickLine={false}
+      tickFormatter={(value) =>
+        metric === "mrr"
+          ? `$${Math.round(value / 1000)}k`
+          : metric === "arpu"
+            ? money.format(value)
+            : metric === "conversion" || metric === "churn"
+              ? `${Number(value).toFixed(0)}%`
+              : integer.format(value)
+      }
+    />
+  );
+}
+
+export function MultiMetricChart({ dashboard }: { dashboard: EditableDashboardData }) {
+  const [metric, setMetric] = useState<MetricKey>("conversion");
+  const [selectedMetrics, setSelectedMetrics] = useState<MetricKey[]>([
+    "conversion",
+    "mrr",
+    "activeCustomers",
+  ]);
+  const chartData = metricChartData(dashboard);
+
+  const toggleMetric = (key: MetricKey) => {
+    if (selectedMetrics.includes(key)) {
+      if (selectedMetrics.length === 1) return;
+      const nextMetrics = selectedMetrics.filter((selectedMetric) => selectedMetric !== key);
+      setSelectedMetrics(nextMetrics);
+      if (metric === key) setMetric(nextMetrics[0]);
+      return;
+    }
+    setSelectedMetrics([...selectedMetrics, key]);
+    setMetric(key);
+  };
+
+  return (
+    <div className="grid min-w-0 gap-3 md:grid-cols-[210px_minmax(0,1fr)]">
+      <aside className={cn(card, "h-fit p-2")}>
+        <div className="px-3 pb-2 pt-2 text-[9px] font-bold uppercase tracking-[.12em] text-[#8a9195]">Metric catalog</div>
+        {(Object.keys(metricMeta) as MetricKey[]).map((key) => (
+          <button
+            key={key}
+            onClick={() => toggleMetric(key)}
+            aria-pressed={selectedMetrics.includes(key)}
+            className={cn(
+              "flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-[10px] font-semibold",
+              selectedMetrics.includes(key) ? "bg-[#f1f5f3] text-[#243b43]" : "text-[#5d6971] hover:bg-[#f5f5f1]",
+              metric === key && "ring-1 ring-inset ring-[#9dc9c5]",
+            )}
+          >
+            <span className="flex items-center gap-2">
+              <span className="size-2 rounded-full" style={{ backgroundColor: metricMeta[key].color }} />
+              {metricMeta[key].name}
+            </span>
+            {selectedMetrics.includes(key) && <CheckCircle2 className="size-3.5 shrink-0 text-[#008088]" />}
+          </button>
+        ))}
+        <p className="px-3 pb-2 pt-3 text-[9px] leading-4 text-[#8a9195]">Select metrics to add or remove them from the chart.</p>
+      </aside>
+
+      <section className={cn(card, "min-w-0 p-4 sm:p-5")}>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-bold">KPI trends</h2>
+            <p className="mt-1 text-[11px] text-[#858c91]">Compare weekly performance using independent scales</p>
+          </div>
+          <span className="rounded-lg border border-[#d8dad5] bg-[#f8f8f5] px-3 py-2 text-[10px] font-semibold text-[#66737a]">
+            {selectedMetrics.length} {selectedMetrics.length === 1 ? "KPI" : "KPIs"}
+          </span>
+        </div>
+        <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 border-t border-[#eeeeea] pt-3">
+          {selectedMetrics.map((key) => (
+            <button
+              key={key}
+              onClick={() => setMetric(key)}
+              className={cn(
+                "flex items-center gap-1.5 text-[10px] font-semibold",
+                metric === key ? "text-[#243b43]" : "text-[#7a858b] hover:text-[#46545c]",
+              )}
+            >
+              <span className="size-2 rounded-full" style={{ backgroundColor: metricMeta[key].color }} />
+              {metricMeta[key].name}
+            </button>
+          ))}
+        </div>
+        <div className="mt-4 h-[285px]">
+          <ResponsiveContainer width="100%" height="100%">
+            <LineChart data={chartData} margin={{ left: metric === "conversion" || metric === "churn" ? -20 : 4, right: 8 }}>
+              <CartesianGrid stroke="#ecece8" vertical={false} />
+              <XAxis dataKey="week" axisLine={false} tickLine={false} dy={8} interval="preserveStartEnd" />
+              {selectedMetrics.map((key) => <MetricAxis key={key} metric={key} hidden={key !== metric} />)}
+              <Tooltip
+                formatter={(value, name) => {
+                  const key = name as MetricKey;
+                  return [metricMeta[key].format(Number(value)), metricMeta[key].name];
+                }}
+              />
+              {selectedMetrics.map((key) => (
+                <Line
+                  key={key}
+                  type="monotone"
+                  dataKey={key}
+                  yAxisId={key}
+                  stroke={metricMeta[key].color}
+                  strokeWidth={metric === key ? 3 : 2.25}
+                  dot={{ r: 3, fill: metricMeta[key].color, stroke: "#fff", strokeWidth: 2 }}
+                  activeDot={{ r: 5, fill: metricMeta[key].color, stroke: "#fff", strokeWidth: 3 }}
+                />
+              ))}
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 function PageHeader({ title, description }: { title: string; description: string }) {
   return (
     <div className="mb-5">
@@ -185,22 +331,8 @@ export function WorkspaceView({
   events: WebhookEvent[];
 }) {
   const [metric, setMetric] = useState<MetricKey>("conversion");
-  const [selectedMetrics, setSelectedMetrics] = useState<MetricKey[]>(["conversion"]);
   const [sourceFilter, setSourceFilter] = useState<"all" | WebhookEvent["source"]>("all");
   const [expandedEvent, setExpandedEvent] = useState<string | null>(null);
-
-  const toggleMetric = (key: MetricKey) => {
-    if (selectedMetrics.includes(key)) {
-      if (selectedMetrics.length === 1) return;
-      const nextMetrics = selectedMetrics.filter((selectedMetric) => selectedMetric !== key);
-      setSelectedMetrics(nextMetrics);
-      if (metric === key) setMetric(nextMetrics[0]);
-      return;
-    }
-
-    setSelectedMetrics([...selectedMetrics, key]);
-    setMetric(key);
-  };
 
   if (view === "kpis") {
     const weeks = dashboard.weeks.filter((week) => week.eventCount > 0);
@@ -210,18 +342,10 @@ export function WorkspaceView({
     );
     let runningTrials = 0;
     let runningPaid = 0;
-    const chartData = weeks.map((week, index) => {
+    const chartData = metricChartData(dashboard);
+    weeks.forEach((week) => {
       runningTrials += week.trials;
       runningPaid += week.paid;
-      return {
-        week: week.label,
-        conversion: (runningPaid / Math.max(runningTrials, 1)) * 100,
-        mrr: week.mrr,
-        churn: (week.churned / Math.max(activeByWeek[index] + week.churned, 1)) * 100,
-        activeCustomers: activeByWeek[index],
-        trials: week.trials,
-        arpu: week.mrr / Math.max(activeByWeek[index], 1),
-      };
     });
     const activeCustomers = activeByWeek.at(-1) ?? 0;
     const latestValue: Record<MetricKey, number> = {
@@ -242,22 +366,21 @@ export function WorkspaceView({
             {(Object.keys(metricMeta) as MetricKey[]).map((key) => (
               <button
                 key={key}
-                onClick={() => toggleMetric(key)}
-                aria-pressed={selectedMetrics.includes(key)}
+                onClick={() => setMetric(key)}
+                aria-pressed={metric === key}
                 className={cn(
                   "flex w-full items-center justify-between rounded-lg px-3 py-3 text-left text-[11px] font-semibold",
-                  selectedMetrics.includes(key) ? "bg-[#f1f5f3] text-[#243b43]" : "text-[#5d6971] hover:bg-[#f5f5f1]",
-                  metric === key && "ring-1 ring-inset ring-[#9dc9c5]",
+                  metric === key ? "bg-[#f1f5f3] text-[#243b43] ring-1 ring-inset ring-[#9dc9c5]" : "text-[#5d6971] hover:bg-[#f5f5f1]",
                 )}
               >
                 <span className="flex items-center gap-2.5">
                   <span className="size-2 rounded-full" style={{ backgroundColor: metricMeta[key].color }} />
                   {metricMeta[key].name}
                 </span>
-                {selectedMetrics.includes(key) && <CheckCircle2 className="size-3.5 text-[#008088]" />}
+                {metric === key && <CheckCircle2 className="size-3.5 text-[#008088]" />}
               </button>
             ))}
-            <p className="px-3 pb-2 pt-3 text-[9px] leading-4 text-[#8a9195]">Select metrics to add or remove them from the chart.</p>
+            <p className="px-3 pb-2 pt-3 text-[9px] leading-4 text-[#8a9195]">Select a metric to chart and inspect its definition.</p>
           </aside>
 
           <div className="min-w-0 space-y-3">
@@ -269,65 +392,36 @@ export function WorkspaceView({
                   <div className="mt-3 text-[32px] font-bold tracking-[-.05em] text-[#142737]">{meta.format(latestValue[metric])}</div>
                 </div>
                 <span className="rounded-lg border border-[#d8dad5] bg-[#f8f8f5] px-3 py-2 text-[10px] font-semibold text-[#66737a]">
-                  {selectedMetrics.length} {selectedMetrics.length === 1 ? "KPI" : "KPIs"} · independent scales
+                  Weekly trend
                 </span>
               </div>
               <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 border-t border-[#eeeeea] pt-3">
-                {selectedMetrics.map((key) => (
-                  <button
-                    key={key}
-                    onClick={() => setMetric(key)}
-                    className={cn(
-                      "flex items-center gap-1.5 text-[10px] font-semibold",
-                      metric === key ? "text-[#243b43]" : "text-[#7a858b] hover:text-[#46545c]",
-                    )}
-                  >
-                    <span className="size-2 rounded-full" style={{ backgroundColor: metricMeta[key].color }} />
-                    {metricMeta[key].name}
-                  </button>
-                ))}
+                <span className="flex items-center gap-1.5 text-[10px] font-semibold text-[#243b43]">
+                  <span className="size-2 rounded-full" style={{ backgroundColor: meta.color }} />
+                  {meta.name}
+                </span>
               </div>
               <div className="mt-4 h-[300px]">
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={chartData} margin={{ left: metric === "conversion" || metric === "churn" ? -20 : 4, right: 8 }}>
                     <CartesianGrid stroke="#ecece8" vertical={false} />
                     <XAxis dataKey="week" axisLine={false} tickLine={false} dy={8} interval="preserveStartEnd" />
-                    {selectedMetrics.map((key) => (
-                      <YAxis
-                        key={key}
-                        yAxisId={key}
-                        hide={key !== metric}
-                        axisLine={false}
-                        tickLine={false}
-                        tickFormatter={(value) =>
-                          key === "mrr"
-                            ? `$${Math.round(value / 1000)}k`
-                            : key === "arpu"
-                              ? money.format(value)
-                              : key === "conversion" || key === "churn"
-                                ? `${Number(value).toFixed(0)}%`
-                                : integer.format(value)
-                        }
-                      />
-                    ))}
+                    <MetricAxis metric={metric} />
                     <Tooltip
                       formatter={(value, name) => {
                         const key = name as MetricKey;
                         return [metricMeta[key].format(Number(value)), metricMeta[key].name];
                       }}
                     />
-                    {selectedMetrics.map((key) => (
-                      <Line
-                        key={key}
-                        type="monotone"
-                        dataKey={key}
-                        yAxisId={key}
-                        stroke={metricMeta[key].color}
-                        strokeWidth={metric === key ? 3 : 2.25}
-                        dot={{ r: 3, fill: metricMeta[key].color, stroke: "#fff", strokeWidth: 2 }}
-                        activeDot={{ r: 5, fill: metricMeta[key].color, stroke: "#fff", strokeWidth: 3 }}
-                      />
-                    ))}
+                    <Line
+                      type="monotone"
+                      dataKey={metric}
+                      yAxisId={metric}
+                      stroke={meta.color}
+                      strokeWidth={3}
+                      dot={{ r: 3, fill: meta.color, stroke: "#fff", strokeWidth: 2 }}
+                      activeDot={{ r: 5, fill: meta.color, stroke: "#fff", strokeWidth: 3 }}
+                    />
                   </LineChart>
                 </ResponsiveContainer>
               </div>
