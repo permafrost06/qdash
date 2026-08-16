@@ -209,7 +209,13 @@ function MetricAxis({ metric, hidden = false }: { metric: MetricKey; hidden?: bo
   );
 }
 
-export function MultiMetricChart({ dashboard }: { dashboard: EditableDashboardData }) {
+export function MultiMetricChart({
+  dashboard,
+  onOpenKpis,
+}: {
+  dashboard: EditableDashboardData;
+  onOpenKpis: () => void;
+}) {
   const [metric, setMetric] = useState<MetricKey>("conversion");
   const [selectedMetrics, setSelectedMetrics] = useState<MetricKey[]>([
     "conversion",
@@ -261,9 +267,17 @@ export function MultiMetricChart({ dashboard }: { dashboard: EditableDashboardDa
             <h2 className="text-sm font-bold">KPI trends</h2>
             <p className="mt-1 text-[11px] text-[#858c91]">Compare weekly performance using independent scales</p>
           </div>
-          <span className="rounded-lg border border-[#d8dad5] bg-[#f8f8f5] px-3 py-2 text-[10px] font-semibold text-[#66737a]">
-            {selectedMetrics.length} {selectedMetrics.length === 1 ? "KPI" : "KPIs"}
-          </span>
+          <div className="flex items-center gap-3">
+            <span className="rounded-lg border border-[#d8dad5] bg-[#f8f8f5] px-3 py-2 text-[10px] font-semibold text-[#66737a]">
+              {selectedMetrics.length} {selectedMetrics.length === 1 ? "KPI" : "KPIs"}
+            </span>
+            <button
+              onClick={onOpenKpis}
+              className="text-[10px] font-bold text-[#00777e] hover:text-[#005f65]"
+            >
+              Open KPI Explorer
+            </button>
+          </div>
         </div>
         <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 border-t border-[#eeeeea] pt-3">
           {selectedMetrics.map((key) => (

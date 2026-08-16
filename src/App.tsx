@@ -503,7 +503,7 @@ export default function App() {
               </section>
 
               <section className="mt-3 grid gap-3 xl:grid-cols-[minmax(0,1.7fr)_minmax(280px,.7fr)]">
-                 <MultiMetricChart dashboard={dashboard} />
+                <MultiMetricChart dashboard={dashboard} onOpenKpis={() => navigate("kpis")} />
 
                 <div className="rounded-xl border border-[#deded8] bg-white p-4 shadow-[0_1px_2px_rgba(20,32,44,.04)] sm:p-5">
                   <div className="mb-4 flex items-start justify-between">
