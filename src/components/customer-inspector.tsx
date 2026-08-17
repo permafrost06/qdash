@@ -1,5 +1,4 @@
 import { useDeferredValue, useEffect, useState } from "react";
-import { useQuery } from "convex/react";
 import {
   Check,
   CheckCircle2,
@@ -13,26 +12,8 @@ import {
   XCircle,
   Zap,
 } from "lucide-react";
-import { api } from "../../convex/_generated/api";
-import type { Id } from "../../convex/_generated/dataModel";
 import { cn } from "../lib/utils";
-
-type Customer = {
-  _id: Id<"customers">;
-  externalId: string;
-  unifiedId?: string;
-  stripeId?: string;
-  ghlId?: string;
-  adminId?: string;
-  name?: string;
-  company?: string;
-  plan?: string;
-  email?: string;
-  channelKey: string;
-  state: "lead" | "trial" | "activated" | "paid" | "churned";
-  mrr: number;
-  updatedAt: number;
-};
+import { useRuntimeData, type Customer } from "../lib/runtime-data";
 
 type Source = "stripe" | "ghl" | "admin";
 type Stage = "lead" | "trial" | "activated" | "subscription" | "paid" | "churned";
@@ -105,11 +86,10 @@ function StateBadge({ state }: { state: Customer["state"] }) {
 }
 
 export function CustomerInspector() {
-  const customers = (useQuery(api.dashboard.customers, { limit: 100 }) ?? []) as Customer[];
-  const [selectedId, setSelectedId] = useState<Id<"customers"> | null>(null);
+  const { customers, events } = useRuntimeData();
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const deferredSearch = useDeferredValue(search.trim().toLowerCase());
-  const detail = useQuery(api.dashboard.customerDetail, selectedId ? { customerId: selectedId } : "skip");
 
   useEffect(() => {
     if (!selectedId && customers[0]) setSelectedId(customers[0]._id);
@@ -119,8 +99,10 @@ export function CustomerInspector() {
     [customer.name, customer.company, customer.email, customer.unifiedId, customer.externalId]
       .some((value) => value?.toLowerCase().includes(deferredSearch)),
   );
-  const selected = detail?.customer as Customer | undefined;
-  const timeline = detail?.timeline ?? [];
+  const selected = customers.find((customer) => customer._id === selectedId);
+  const timeline = selected
+    ? events.filter((event) => event.customerId === selected.externalId).sort((a, b) => b.receivedAt - a.receivedAt)
+    : [];
 
   return (
     <>

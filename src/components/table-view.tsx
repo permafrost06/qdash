@@ -1,10 +1,9 @@
 import { Fragment, useState } from "react";
-import { usePaginatedQuery } from "convex/react";
 import { ChevronDown, ChevronRight, Database, Rows3 } from "lucide-react";
-import { api } from "../../convex/_generated/api";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { cn } from "../lib/utils";
+import { deriveTableRows, useRuntimeData, type TableName } from "../lib/runtime-data";
 
 const tables = [
   {
@@ -57,7 +56,6 @@ const tables = [
   },
 ] as const;
 
-type TableName = (typeof tables)[number]["name"];
 type TableRow = Record<string, unknown> & { _id: string };
 
 const dateColumns = new Set(["_creationTime", "updatedAt", "receivedAt", "processedAt", "lastEventAt", "createdAt", "expiresAt", "lastRunAt"]);
@@ -101,19 +99,18 @@ function CellValue({ column, value }: { column: string; value: unknown }) {
 }
 
 export function TableView() {
+  const { dashboard, customers, events, deliveries, replay } = useRuntimeData();
   const [tableName, setTableName] = useState<TableName>("weeklyMetrics");
   const [expandedRow, setExpandedRow] = useState<string | null>(null);
+  const [limit, setLimit] = useState(25);
   const table = tables.find((item) => item.name === tableName)!;
-  const { results, status, loadMore } = usePaginatedQuery(
-    api.tableView.rows,
-    { table: tableName },
-    { initialNumItems: 25 },
-  );
-  const rows = results as TableRow[];
+  const allRows = deriveTableRows({ dashboard, customers, events, deliveries, replay }, tableName) as TableRow[];
+  const rows = allRows.slice(0, limit);
 
   const selectTable = (name: TableName) => {
     setTableName(name);
     setExpandedRow(null);
+    setLimit(25);
   };
 
   return (
@@ -131,7 +128,7 @@ export function TableView() {
 
       <div className="grid items-start gap-3 lg:grid-cols-[230px_minmax(0,1fr)]">
         <aside className={cn(card, "hidden overflow-hidden p-2 lg:block")}>
-          <div className="px-3 pb-2 pt-2 text-[9px] font-bold uppercase tracking-[.12em] text-[#8a9195]">Convex tables</div>
+          <div className="px-3 pb-2 pt-2 text-[9px] font-bold uppercase tracking-[.12em] text-[#8a9195]">Runtime tables</div>
           {tables.map((item) => (
             <button
               key={item.name}
@@ -166,14 +163,7 @@ export function TableView() {
             </div>
           </div>
 
-          {status === "LoadingFirstPage" ? (
-            <div className="grid min-h-[260px] place-items-center">
-              <div className="text-center">
-                <div className="mx-auto size-7 animate-spin rounded-full border-2 border-[#d7d7d1] border-t-[#008088]" />
-                <p className="mt-2 text-[10px] font-semibold text-[#7c858a]">Loading rows...</p>
-              </div>
-            </div>
-          ) : rows.length === 0 ? (
+          {rows.length === 0 ? (
             <div className="grid min-h-[240px] place-items-center p-8 text-center">
               <div>
                 <Database className="mx-auto size-5 text-[#8c969b]" />
@@ -232,15 +222,14 @@ export function TableView() {
 
               <div className="flex items-center justify-between gap-3 border-t border-[#e9e9e5] px-4 py-3 sm:px-5">
                 <span className="text-[9px] text-[#92989c]">Newest or highest-priority indexed rows first</span>
-                {status !== "Exhausted" && (
+                {rows.length < allRows.length && (
                   <Button
                     variant="outline"
                     size="sm"
-                    disabled={status === "LoadingMore"}
-                    onClick={() => loadMore(25)}
+                    onClick={() => setLimit((current) => current + 25)}
                     className="h-8 text-[10px]"
                   >
-                    {status === "LoadingMore" ? "Loading..." : "Load more"}
+                    Load more
                   </Button>
                 )}
               </div>

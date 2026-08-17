@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useQuery } from "convex/react";
 import { Activity, Braces, CheckCircle2, Database, GitMerge } from "lucide-react";
 import {
   CartesianGrid,
@@ -11,30 +10,19 @@ import {
   YAxis,
 } from "recharts";
 import type { EditableDashboardData } from "../../shared/dashboard";
-import { api } from "../../convex/_generated/api";
-import type { Id } from "../../convex/_generated/dataModel";
 import { Badge } from "./ui/badge";
 import { cn } from "../lib/utils";
+import { useRuntimeData, type WebhookEvent } from "../lib/runtime-data";
 
 export type View = "overview" | "customers" | "kpis" | "sources" | "tables";
 
-export type WebhookEvent = {
-  _id: Id<"webhookEvents">;
-  providerEventId: string;
-  source: "stripe" | "ghl" | "admin";
-  type: string;
-  status: "processed" | "duplicate" | "rejected";
-  receivedAt: number;
-  processedAt?: number;
-  error?: string;
-};
-
-export function EventPayload({ eventId }: { eventId: Id<"webhookEvents"> }) {
-  const payload = useQuery(api.dashboard.eventPayload, { eventId });
+export function EventPayload({ eventId }: { eventId: string }) {
+  const { events } = useRuntimeData();
+  const payload = events.find((event) => event._id === eventId)?.payload;
 
   return (
     <pre className="fine-scrollbar mt-3 overflow-x-auto rounded-lg bg-[#142737] p-3 text-[10px] leading-5 text-[#cbd6dd]">
-      {payload === undefined ? "Loading payload..." : JSON.stringify(payload, null, 2)}
+      {payload === undefined ? "Payload unavailable" : JSON.stringify(payload, null, 2)}
     </pre>
   );
 }
